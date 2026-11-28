@@ -68,6 +68,8 @@ final class CacheCache {
         Outils.commande(serveur, "team add " + EQUIPE);
         Outils.commande(serveur, "team modify " + EQUIPE + " nametagVisibility never");
         Outils.commande(serveur, "team modify " + EQUIPE + " collisionRule never");
+        // Même équipe : sans ça, on voit les invisibles en transparence (et donc les cachés « blocs »)
+        Outils.commande(serveur, "team modify " + EQUIPE + " seeFriendlyInvisibles false");
         for (ServerPlayer j : joueurs) {
             Evenements.versApparition(serveur, j);
             Outils.commande(serveur, "team join " + EQUIPE + " " + j.getScoreboardName());

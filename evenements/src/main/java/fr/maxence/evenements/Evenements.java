@@ -112,9 +112,10 @@ public class Evenements {
             if (e.getEntity() instanceof ServerPlayer j) CacheCache.retirer(j.level().getServer(), j);
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer j && ouvert && !Etat.enEvenement(j.level().getServer(), j)) {
-                j.sendSystemMessage(invitation());
-            }
+            if (!(e.getEntity() instanceof ServerPlayer j)) return;
+            boolean dedans = j.level().dimension() == ARENE;
+            if (dedans) j.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
+            if (ouvert && !Etat.enEvenement(j.level().getServer(), j)) j.sendSystemMessage(invitation());
         });
     }
 
@@ -183,6 +184,7 @@ public class Evenements {
         Outils.commande(serveur, "tag " + nom + " add " + TAG);
         Outils.commande(serveur, "effect clear " + nom);
         Outils.commande(serveur, "effect give " + nom + " minecraft:saturation infinite 0 true");
+        joueur.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
         Outils.titre(joueur, "§6Événement", annonce.isEmpty() ? "§7Bienvenue !" : "§7" + annonce);
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7Tes affaires de survie sont à l'abri. ")
                 .append(Component.literal("§e[Revenir en survie]").withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand("/event quitter")))));
@@ -199,7 +201,13 @@ public class Evenements {
         Outils.commande(serveur, "gamemode survival " + nom);
         Etat.rendre(serveur, joueur);
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7De retour en survie, avec toutes tes affaires."));
+        joueur.sendSystemMessage(Component.literal(XAERO_NORMAL));
     }
+
+    // Codes lus par Xaero's Minimap / World Map dans le chat (invisibles) : pas de radar ni de mode grotte
+    // pendant l'événement (sinon on voit les cachés sur la minimap), puis retour à la normale.
+    static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o";
+    static final String XAERO_NORMAL = "§r§e§s§e§t§x§a§e§r§o";
 
     private static Component invitation() {
         return Component.literal("§6§l[Événement] §r§e" + (annonce.isEmpty() ? "Un événement commence !" : annonce) + " ")
