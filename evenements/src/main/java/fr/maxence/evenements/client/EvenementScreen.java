@@ -530,6 +530,7 @@ public class EvenementScreen extends Screen {
         Kit.ecrireCentre(g, nomMois, 14, true, x + 86, y + 54, theme.texte());
         String[] j = {"L", "M", "M", "J", "V", "S", "D"};
         for (int i = 0; i < 7; i++) Kit.ecrireCentre(g, j[i], 10, true, x + 20 + i * 19 + 8, y + 70, theme.doux());
+        Kit.section(g, "Heure", x + 18, y + 198, theme);
         Kit.ecrireCentre(g, String.format(Locale.ROOT, "%02d", heure), 18, true, x + 54, y + 217, theme.texte());
         Kit.ecrireCentre(g, ":", 18, true, x + 88, y + 217, theme.texte());
         Kit.ecrireCentre(g, String.format(Locale.ROOT, "%02d", minute), 18, true, x + 121, y + 217, theme.texte());
