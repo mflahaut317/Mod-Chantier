@@ -125,23 +125,62 @@ public class EvenementScreen extends Screen {
         return e;
     }
 
+    /** Champ de compteur : au clic il se vide pour taper le nombre ; s'il reste vide, l'ancienne valeur revient. */
+    private static final class ChampNombre extends EditBox {
+        final String suffixe;
+        final int px, centre;
+        String avant = "";
+        boolean modifiable = true;
+
+        @Override
+        public void setEditable(boolean e) {
+            modifiable = e;
+            super.setEditable(e);
+        }
+
+        ChampNombre(net.minecraft.client.gui.Font f, int x, int y, String suffixe, int px, int centre) {
+            super(f, x, y, 20, 9, Component.literal(suffixe));
+            this.suffixe = suffixe;
+            this.px = px;
+            this.centre = centre;
+        }
+
+        @Override
+        public void setFocused(boolean focus) {
+            if (focus && !isFocused()) {
+                avant = getValue();
+                setValue("");
+            } else if (!focus && isFocused() && getValue().isEmpty()) {
+                setValue(avant);
+            }
+            super.setFocused(focus);
+        }
+
+        /** Nombre + unité centrés entre « − » et « + » (recalculé à chaque image, car la largeur change en tapant). */
+        void placer() {
+            String v = getValue().isEmpty() ? " " : getValue();
+            int ln = Kit.largeur(v, px, true), total = ln + Kit.largeur(suffixe, px, true);
+            setX(centre - total / 2);
+            setWidth(ln + 2);
+        }
+    }
+
+    private final List<ChampNombre> nombres = new ArrayList<>();
+
     /**
      * Valeur de compteur qu'on peut aussi taper au clavier (clic dessus, puis chiffres).
      * x..x+l = l'espace entre les boutons « − » et « + » ; la valeur est bornée entre min et max.
      */
-    private EditBox nombre(int x, int y, int l, int h, int valeur, int px, String suffixe, int min, int max,
-                           java.util.function.IntConsumer rappel) {
+    private ChampNombre nombre(int x, int y, int l, int h, int valeur, int px, String suffixe, int min, int max,
+                               java.util.function.IntConsumer rappel) {
         int yt = y + (h - Kit.hauteur(px) + 1) / 2 - Kit.decalage(px);
-        // Le centrage de Minecraft ignore le suffixe (« s », « min ») : on décale la zone de la moitié du suffixe
-        int ds = Kit.largeur(suffixe, px, true) / 2;
-        EditBox e = addRenderableWidget(new EditBox(font, x0 + x - ds, y0 + yt, l, 9, Component.literal(suffixe)));
+        ChampNombre e = addRenderableWidget(new ChampNombre(font, x0 + x, y0 + yt, suffixe, px, x0 + x + l / 2));
         e.setBordered(false);
-        e.setCentered(true);
-        e.setTextColorUneditable(theme.doux());
         e.setMaxLength(3);
         e.setTextColor(theme.texte());
+        e.setTextColorUneditable(theme.doux());
         e.setTextShadow(false);
-        e.addFormatter((s, curseur) -> net.minecraft.util.FormattedCharSequence.forward(s + suffixe,
+        e.addFormatter((s, curseur) -> net.minecraft.util.FormattedCharSequence.forward(s,
                 net.minecraft.network.chat.Style.EMPTY.withFont(Kit.police(px, true))));
         e.setValue(String.valueOf(valeur));
         e.setResponder(v -> {
@@ -150,6 +189,8 @@ public class EvenementScreen extends Screen {
             if (chiffres.isEmpty()) return;
             rappel.accept(Math.max(min, Math.min(max, Integer.parseInt(chiffres))));
         });
+        nombres.add(e);
+        e.placer();
         return e;
     }
 
@@ -160,6 +201,7 @@ public class EvenementScreen extends Screen {
 
     @Override
     protected void init() {
+        nombres.clear();
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
         versionVue = Recu.version;
@@ -395,7 +437,15 @@ public class EvenementScreen extends Screen {
         Kit.plein(g, x0 + od - 2, y0 + 7, L - G - od + 2, 19, 0x4D000000);
         var e = etat();
         if (e != null) fondOnglet(g, e);
+        for (ChampNombre n : nombres) n.placer();
         super.extractRenderState(g, mouseX, mouseY, delta);
+        // unité (« s », « min ») juste après le nombre tapé
+        for (ChampNombre n : nombres) {
+            if (n.suffixe.isEmpty()) continue;
+            String v = n.getValue().isEmpty() ? " " : n.getValue();
+            int xs = n.getX() + Kit.largeur(v, n.px, true);
+            g.text(font, Kit.texte(n.suffixe, n.px, true), xs, n.getY(), n.modifiable ? theme.texte() : theme.doux(), false);
+        }
         // Textes (par-dessus)
         enTete(g, e);
         if (e == null) {
