@@ -246,11 +246,12 @@ public class EvenementScreen extends Screen {
         nom.setMaxLength(24);
         nom.setHint(Component.literal("Nom de la nouvelle carte"));
         nom.setValue(nomCarte);
-        nom.setFilter(v -> v.matches("[A-Za-z0-9_\\-]*"));
         nom.setResponder(v -> nomCarte = v);
         Button ici = bouton("Enregistrer ici", x + 150, y, 100, b -> {
-            if (nomCarte.isBlank()) return;
-            commande("event carte ajouter " + nomCarte);
+            // Un seul mot : lettres, chiffres, _ et -
+            String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
+            if (n.isEmpty()) return;
+            commande("event carte ajouter " + n);
             nomCarte = "";
         });
         ici.active = e.dedans();
