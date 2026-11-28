@@ -107,8 +107,10 @@ public class EvenementScreen extends Screen {
         return bouton(Bouton.Genre.PETIT, signe, x, y, 11, 11, b -> action.run()).taille(13);
     }
 
-    private EditBox champ(int x, int y, int l, String valeur, String indice, int max, Consumer<String> rappel) {
-        EditBox e = addRenderableWidget(new EditBox(font, x0 + x + 6, y0 + y + 6, l - 12, 8, Component.literal(indice)));
+    private EditBox champ(int x, int y, int l, int h, String valeur, String indice, int max, Consumer<String> rappel) {
+        // texte centré dans la zone arrondie (même correction de ligne de base que Kit.ecrire)
+        int yt = y + (h - Kit.hauteur(12) + 1) / 2 - Kit.decalage(12);
+        EditBox e = addRenderableWidget(new EditBox(font, x0 + x + 6, y0 + yt, l - 12, 9, Component.literal(indice)));
         e.setBordered(false);
         e.setMaxLength(max);
         e.setTextColor(theme.texte());
@@ -130,7 +132,8 @@ public class EvenementScreen extends Screen {
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
         versionVue = Recu.version;
-        theme = Theme.charger(fr.maxence.evenements.Evenements.MODID, onglet == Onglet.JEUX ? "cachecache" : "evenements");
+        // Un seul thème pour tout l'écran Événement (vert Pixel Potes, comme les maquettes)
+        theme = Theme.charger(fr.maxence.evenements.Evenements.MODID, "evenements");
         // Onglets en pastille, à droite de l'en-tête
         List<String> noms = new ArrayList<>(List.of("Accueil", "Programme"));
         if (organisateur()) noms.add("Jeux");
@@ -228,8 +231,8 @@ public class EvenementScreen extends Screen {
         petit("−", 97, 216, () -> { minute = (minute + 55) % 60; rebuildWidgets(); });
         petit("+", 131, 216, () -> { minute = (minute + 5) % 60; rebuildWidgets(); });
         // Titre et description
-        champ(170, 51, 90, titre, "Soirée cache-cache", 60, v -> titre = v);
-        champ(265, 51, 134, description, "Venez nombreux !", 200, v -> description = v);
+        champ(170, 51, 90, 18, titre, "Soirée cache-cache", 60, v -> titre = v);
+        champ(265, 51, 134, 18, description, "Venez nombreux !", 200, v -> description = v);
         // Jeu préparé
         boolean jeu = !jeuPrevu.isEmpty();
         List<String> cartes = Recu.cartes.noms();
@@ -322,7 +325,7 @@ public class EvenementScreen extends Screen {
         petit("+", xt + 42, 98, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
         petit("−", xt + 64, 98, () -> { minutes = Math.max(1, minutes - 1); rebuildWidgets(); });
         petit("+", xt + 106, 98, () -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
-        champ(G, 128, LG - 53, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
+        champ(G, 128, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
         bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 128, 48, 16, b -> {
             String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
             if (n.isEmpty()) return;
@@ -347,7 +350,8 @@ public class EvenementScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        // Fond (sous les boutons)
+        // Fond (sous les boutons) : le jeu est assombri derrière, comme le fond de la maquette
+        Kit.fond(g, width, height, theme);
         Kit.panneau(g, x0, y0, L, H, theme);
         Kit.separateur(g, x0, y0 + 33, L);
         int od = debutOnglets();
@@ -390,8 +394,8 @@ public class EvenementScreen extends Screen {
             case NOUVEAU -> "Tout est prêt à l'avance : le serveur ouvre l'événement à l'heure";
             case JEUX -> "Soirée cache-cache · " + joueurs;
         };
-        Kit.ecrire(g, titreEcran, 17, true, x0 + 35, y0 + 8, theme.texte());
-        Kit.ecrire(g, Kit.couper(sous, 11, false, debutOnglets() - 45), 11, false, x0 + 35, y0 + 19, theme.doux());
+        Kit.ecrire(g, titreEcran, 17, true, x0 + 35, y0 + 9, theme.texte());
+        Kit.ecrire(g, Kit.couper(sous, 11, false, debutOnglets() - 45), 11, false, x0 + 35, y0 + 20, theme.doux());
     }
 
     private void fondOnglet(GuiGraphicsExtractor g, Paquets.Etat e) {
@@ -405,7 +409,8 @@ public class EvenementScreen extends Screen {
                 } else {
                     Kit.carte(g, x + G, y + HAUT, LG, 30, false, theme);
                 }
-                Kit.plein(g, x + G + 8, y + HAUT + 12, 5, 5, e.ouvert() ? theme.accent() : theme.doux());
+                if (e.ouvert()) Kit.halo(g, x + G + 8, y + HAUT + 12, 5, 5, Theme.alpha(theme.accent(), 150));
+                Kit.rond(g, x + G + 8, y + HAUT + 12, 5, e.ouvert() ? theme.accent() : theme.doux());
                 colonneJoueurs(g, e);
                 List<Soiree> p = programme();
                 if (!p.isEmpty()) Kit.plein(g, x + XD + 7, y + BAS - 37, LD - 14, 30, Theme.alpha(theme.accent(), 26));
@@ -431,7 +436,7 @@ public class EvenementScreen extends Screen {
                 // interrupteur « Ouvrir tout seul »
                 Kit.plein(g, x + 170, y + 143, 229, 25, autoPrevu ? Theme.alpha(theme.accent(), 26) : 0x0DFFFFFF);
                 Kit.plein(g, x + 176, y + 150, 17, 10, autoPrevu ? theme.accent() : 0x33FFFFFF);
-                Kit.plein(g, x + (autoPrevu ? 184 : 177), y + 151, 8, 8, autoPrevu ? theme.surAccent() : 0xFF8A8F9C);
+                Kit.rond(g, x + (autoPrevu ? 184 : 177), y + 151, 8, autoPrevu ? theme.surAccent() : 0xFF8A8F9C);
             }
             case JEUX -> {
                 int lc = (LG - 5) / 2;
@@ -500,10 +505,10 @@ public class EvenementScreen extends Screen {
             int tx = x + G + 7, cx = tx + 13;
             int c1 = i == 0 ? theme.surAccent() : theme.doux(), c2 = i == 0 ? theme.surAccent() : theme.texte();
             Kit.ecrireCentre(g, d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.FRENCH).replace(".", "").toUpperCase(),
-                    10, true, cx, yc + 8, c1);
-            Kit.ecrireCentre(g, String.valueOf(d.getDayOfMonth()), 20, true, cx, yc + 13, c2);
+                    10, true, cx, yc + 11, c1);
+            Kit.ecrireCentre(g, String.valueOf(d.getDayOfMonth()), 20, true, cx, yc + 16, c2);
             Kit.ecrireCentre(g, d.getMonth().getDisplayName(TextStyle.SHORT, Locale.FRENCH).replace(".", "").toUpperCase(),
-                    10, true, cx, yc + 25, c1);
+                    10, true, cx, yc + 26, c1);
             int largeurTexte = L - 2 * G - 49 - (organisateur() ? 52 : 0) - (i == 0 ? 50 : 0);
             Kit.ecrire(g, Kit.couper(s.titre(), 14, true, largeurTexte), 14, true, x + G + 42, yc + 11, theme.texte());
             String sous = String.format(Locale.ROOT, "%02dh%02d", d.getHour(), d.getMinute())

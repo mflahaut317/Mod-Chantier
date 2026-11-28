@@ -25,6 +25,8 @@ public final class Kit {
     static final Identifier BLOC = id("kit/bouton");
     static final Identifier CONTOUR = id("kit/contour");
     static final Identifier PETIT = id("kit/petit");
+    static final Identifier ROND = id("kit/rond");
+    static final Identifier HALO = id("kit/halo");
 
     /** Tailles de police disponibles (px de maquette) : assets/pixelpotes/font/m&lt;px&gt;[g].json */
     private static final int[] TAILLES = {10, 11, 12, 13, 14, 15, 17, 18, 20, 24};
@@ -65,9 +67,27 @@ public final class Kit {
         return FormattedCharSequence.forward(s, Style.EMPTY.withFont(police(px, false)));
     }
 
-    /** Écrit un texte ; y = haut de la ligne. */
+    /**
+     * Minecraft pose la ligne de base des polices TTF à 7 unités sous y, quelle que soit la taille : un petit texte
+     * descend. On corrige pour que y soit le haut des majuscules, comme dans la maquette.
+     */
+    public static int decalage(int px) {
+        return Math.round(7f - 0.35f * px);
+    }
+
+    /** Hauteur des majuscules d'un texte (unités d'interface). */
+    public static int hauteur(int px) {
+        return Math.round(0.35f * px);
+    }
+
+    /** Écrit un texte ; y = haut des majuscules. */
     public static void ecrire(GuiGraphicsExtractor g, String s, int px, boolean gras, int x, int y, int couleur) {
-        g.text(police(), texte(s, px, gras), x, y, couleur, false);
+        g.text(police(), texte(s, px, gras), x, y - decalage(px), couleur, false);
+    }
+
+    /** Écrit un texte centré verticalement dans une zone de hauteur h. */
+    public static void ecrireMilieu(GuiGraphicsExtractor g, String s, int px, boolean gras, int x, int y, int h, int couleur) {
+        ecrire(g, s, px, gras, x, y + (h - hauteur(px) + 1) / 2, couleur);
     }
 
     /** Écrit un texte aligné à droite sur x. */
@@ -81,7 +101,7 @@ public final class Kit {
 
     /** Texte sur plusieurs lignes. Renvoie la hauteur utilisée. */
     public static int paragraphe(GuiGraphicsExtractor g, String s, int px, int x, int y, int largeur, int couleur) {
-        return g.textWithWordWrap(police(), texte(s, px, false), x, y, largeur, couleur, false);
+        return g.textWithWordWrap(police(), texte(s, px, false), x, y - decalage(px), largeur, couleur, false);
     }
 
     public static int largeur(String s, int px, boolean gras) {
@@ -118,6 +138,16 @@ public final class Kit {
     /** Zone arrondie de couleur unie (cartes, fonds de colonne, bulles d'aide). */
     public static void plein(GuiGraphicsExtractor g, int x, int y, int l, int h, int couleur) {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, h < 10 || l < 10 ? PETIT : BLOC, x, y, l, h, couleur);
+    }
+
+    /** Disque (point d'état, bouton d'interrupteur). */
+    public static void rond(GuiGraphicsExtractor g, int x, int y, int taille, int couleur) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, ROND, x, y, taille, taille, couleur);
+    }
+
+    /** Lueur douce autour d'une zone (halo des boutons principaux, point lumineux). */
+    public static void halo(GuiGraphicsExtractor g, int x, int y, int l, int h, int couleur) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, HALO, x - 8, y - 8, l + 16, h + 16, couleur);
     }
 
     /** Contour arrondi d'1 px. */

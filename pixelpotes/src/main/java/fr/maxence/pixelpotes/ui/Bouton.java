@@ -79,8 +79,8 @@ public class Bouton extends AbstractButton {
         boolean survol = isHoveredOrFocused() && active;
         switch (genre) {
             case PRINCIPAL -> {
-                // halo doux autour du bouton (comme l'ombre lumineuse de la maquette)
-                Kit.plein(g, x - 3, y - 3, l + 6, h + 6, Theme.alpha(theme.accent(), survol ? 55 : 30));
+                // lueur douce autour du bouton (box-shadow 0 0 22px de la maquette)
+                if (active) Kit.halo(g, x, y, l, h, Theme.alpha(theme.accent(), survol ? 130 : 90));
                 Kit.plein(g, x, y, l, h, active ? theme.accent() : Theme.alpha(theme.accent(), 110));
                 if (survol) Kit.plein(g, x, y, l, h, 0x1FFFFFFF);
                 centre(g, true, theme.surAccent());
@@ -95,10 +95,10 @@ public class Bouton extends AbstractButton {
                 if (survol && !choisi) Kit.contour(g, x, y, l, h, 0x30FFFFFF);
                 int px = 6; // padding 12 px de maquette
                 if (etiquette.isEmpty()) {
-                    Kit.ecrire(g, texte, taille, true, x + px, y + (h - taille / 2) / 2, active ? theme.texte() : theme.doux());
+                    Kit.ecrireMilieu(g, texte, taille, true, x + px, y, h, active ? theme.texte() : theme.doux());
                 } else {
                     Kit.ecrire(g, etiquette, 11, false, x + px, y + px, theme.doux());
-                    Kit.ecrire(g, Kit.couper(texte, taille, true, l - 2 * px), taille, true, x + px, y + px + 8,
+                    Kit.ecrire(g, Kit.couper(texte, taille, true, l - 2 * px), taille, true, x + px, y + px + 9,
                             active ? theme.texte() : theme.doux());
                 }
             }
@@ -121,7 +121,7 @@ public class Bouton extends AbstractButton {
 
     private void centre(GuiGraphicsExtractor g, boolean gras, int couleur) {
         int tl = Kit.largeur(texte, taille, gras);
-        Kit.ecrire(g, texte, taille, gras, getX() + (getWidth() - tl) / 2, getY() + (getHeight() - taille / 2) / 2 + 1, couleur);
+        Kit.ecrireMilieu(g, texte, taille, gras, getX() + (getWidth() - tl) / 2, getY(), getHeight(), couleur);
     }
 
     @Override
