@@ -43,11 +43,12 @@ jobs:
           cat > /tmp/cp.gradle <<'G'
           allprojects {
             tasks.register('afficherClasspath') {
-              doLast { println "CP=" + project.sourceSets.main.compileClasspath.files.join(':') }
+              def cp = project.sourceSets.main.compileClasspath
+              doLast { println "CP=" + cp.files.join(':') }
             }
           }
           G
-          ./gradlew -p evenements -q -I /tmp/cp.gradle afficherClasspath | grep '^CP=' | sed 's/^CP=//' | tr ':' '\n' > cp.txt
+          ./gradlew -p evenements -q --no-configuration-cache -I /tmp/cp.gradle afficherClasspath | grep '^CP=' | sed 's/^CP=//' | tr ':' '\n' > cp.txt
           mkdir -p api/cp
           while read f; do [ -f "$f" ] && cp "$f" api/cp/; done < cp.txt
           du -sh api/cp; ls api/cp | head -100
