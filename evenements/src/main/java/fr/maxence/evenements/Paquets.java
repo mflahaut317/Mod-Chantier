@@ -42,12 +42,13 @@ public final class Paquets {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    /** Serveur -> joueur : cartes enregistrées et carte active ("" = aucune). */
-    public record Cartes(List<String> noms, String active) implements CustomPacketPayload {
+    /** Serveur -> joueur : cartes enregistrées, carte active ("" = aucune) et jeu préparé pour la soirée. */
+    public record Cartes(List<String> noms, String active, String preset) implements CustomPacketPayload {
         public static final Type<Cartes> TYPE = Paquets.type("cartes");
         public static final StreamCodec<ByteBuf, Cartes> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Cartes::noms,
                 ByteBufCodecs.STRING_UTF8, Cartes::active,
+                ByteBufCodecs.STRING_UTF8, Cartes::preset,
                 Cartes::new);
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

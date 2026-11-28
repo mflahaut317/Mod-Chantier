@@ -68,7 +68,10 @@ public class Evenements {
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> commandes(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> Etat.charger(e.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> CacheCache.arreter(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> CacheCache.tick(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            CacheCache.tick(e.getServer());
+            if (e.getServer().getTickCount() % 400 == 0) Programme.verifierHoraires(e.getServer());
+        });
 
         // Dans le monde d'événement personne ne prend de dégâts (pas de mort, pas d'objets perdus)
         NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent e) -> {
@@ -140,7 +143,7 @@ public class Evenements {
         java.util.List<String> enLigne = new java.util.ArrayList<>();
         for (ServerPlayer p : s.getPlayerList().getPlayers()) if (p != j) enLigne.add(p.getScoreboardName());
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j,
-                new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()), Etat.carteActive));
+                new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()), Etat.carteActive, preset));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Paquets.Etat(ouvert, Etat.estOrganisateur(j), estAide(j),
                 dedans, dedans && j.isCreative(), CacheCache.enCours(), noms, enLigne, programme, ouvrirEcran));
     }
@@ -283,6 +286,7 @@ public class Evenements {
                     MinecraftServer s = ctx.getSource().getServer();
                     CacheCache.arreter(s);
                     ouvert = false;
+                    preset = "";
                     AIDES.clear();
                     for (ServerPlayer j : Etat.participants(s)) quitter(s, j);
                     s.getPlayerList().broadcastSystemMessage(Component.literal("§6§l[Événement] §r§7L'événement est terminé, merci d'être venus !"), false);
@@ -503,20 +507,55 @@ public class Evenements {
             return 0;
         }
         // « Titre | description »
-        String texte = morceaux[2];
-        int barre = texte.indexOf('|');
-        String titre = (barre < 0 ? texte : texte.substring(0, barre)).trim();
-        String description = barre < 0 ? "" : texte.substring(barre + 1).trim();
+        // « Titre | description | jeu=cachecache;mode=blocs;carte=manoir;s=30;m=5;auto=1 » (les deux derniers facultatifs)
+        String[] parties = morceaux[2].split("\\|", 3);
+        String titre = parties[0].trim();
+        String description = parties.length > 1 ? parties[1].trim() : "";
+        var options = Programme.lireReglages(parties.length > 2 ? parties[2] : "");
+        String jeu = options.getOrDefault("jeu", "");
+        boolean auto = "1".equals(options.get("auto"));
+        options.remove("jeu");
+        options.remove("auto");
+        StringBuilder reglages = new StringBuilder();
+        options.forEach((k, v) -> reglages.append(reglages.isEmpty() ? "" : ";").append(k).append('=').append(v));
         try {
-            Programme.ajouter(s, date, titre, description);
+            Programme.ajouter(s, date, titre, description, jeu, reglages.toString(), auto);
         } catch (Exception e) {
             dire(ctx, "§cImpossible d'enregistrer le programme.");
             return 0;
         }
-        dire(ctx, "§a« " + titre + " » prévu " + Programme.lisible(date.toOffsetDateTime().toString()) + ". §7Publication…");
+        dire(ctx, "§a« " + titre + " » prévu " + Programme.lisible(date.toOffsetDateTime().toString())
+                + (jeu.isEmpty() ? "" : " §7(" + Programme.nomDuJeu(jeu) + ")")
+                + (auto ? ". §7Ouverture automatique à l'heure." : ".") + " §7Publication…");
         ServerPlayer j = joueur(ctx);
         Programme.publier(s, t -> Programme.dire(j, s, t));
         return 1;
+    }
+
+    // ---------- Soirée préparée à l'avance ----------
+
+    /** Réglages du jeu préparé pour la soirée en cours (« jeu=cachecache;mode=blocs;s=30;m=5 »), lus par l'écran. */
+    static String preset = "";
+
+    /** Ouverture automatique à l'heure prévue (programme). */
+    static void ouvrirSoiree(MinecraftServer serveur, Programme.Soiree soiree) {
+        if (ouvert) return;
+        ouvert = true;
+        annonce = soiree.titre();
+        appliquerReglages(serveur, soiree);
+        serveur.getPlayerList().broadcastSystemMessage(invitation(), false);
+        for (ServerPlayer p : serveur.getPlayerList().getPlayers()) {
+            Outils.titre(p, "§6" + soiree.titre(), "§7L'événement commence ! Clique sur [Rejoindre] dans le chat");
+            envoyerEtat(p, false);
+        }
+    }
+
+    /** La carte et le jeu préparés deviennent ceux de l'événement (l'organisateur n'a plus qu'à lancer). */
+    static void appliquerReglages(MinecraftServer serveur, Programme.Soiree soiree) {
+        var r = Programme.lireReglages(soiree.reglages());
+        String carte = r.getOrDefault("carte", "");
+        if (!carte.isEmpty() && Etat.CARTES.containsKey(carte)) choisirCarte(serveur, carte);
+        preset = soiree.jeu().isEmpty() ? "" : "jeu=" + soiree.jeu() + (soiree.reglages().isEmpty() ? "" : ";" + soiree.reglages());
     }
 
     private static int ouvrir(CommandContext<CommandSourceStack> ctx, String message) {
@@ -527,6 +566,7 @@ public class Evenements {
             if (!prochains.isEmpty() && java.time.ZonedDateTime.parse(prochains.get(0).date())
                     .isBefore(java.time.ZonedDateTime.now(Programme.FUSEAU).plusHours(1))) {
                 message = prochains.get(0).titre();
+                appliquerReglages(ctx.getSource().getServer(), prochains.get(0));
             }
         }
         ouvert = true;

@@ -48,7 +48,24 @@ final class Programme {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
-    record Soiree(String date, String titre, String description) {}
+    /**
+     * Une soirée du programme. jeu = « cachecache » ou vide ; reglages = « mode=blocs;carte=manoir;s=30;m=5 » ;
+     * auto = le serveur ouvre l'événement tout seul à l'heure (rappel 15 min avant).
+     */
+    record Soiree(String date, String titre, String description, String jeu, String reglages, boolean auto) {
+        Soiree(String date, String titre, String description) {
+            this(date, titre, description, "", "", false);
+        }
+    }
+
+    /** Nom affiché d'un jeu (launcher, site, chat). */
+    static String nomDuJeu(String jeu) {
+        return switch (jeu) {
+            case "cachecache" -> "Cache-cache";
+            case "loupgarou" -> "Loup-Garou";
+            default -> "";
+        };
+    }
 
     private static Path fichier(MinecraftServer serveur) {
         return serveur.getWorldPath(LevelResource.ROOT).resolve("evenements").resolve("programme.json");
@@ -62,7 +79,10 @@ final class Programme {
             for (var e : JsonParser.parseString(Files.readString(f)).getAsJsonArray()) {
                 JsonObject o = e.getAsJsonObject();
                 liste.add(new Soiree(o.get("date").getAsString(), o.get("titre").getAsString(),
-                        o.has("description") ? o.get("description").getAsString() : ""));
+                        o.has("description") ? o.get("description").getAsString() : "",
+                        o.has("jeu_id") ? o.get("jeu_id").getAsString() : "",
+                        o.has("reglages") ? o.get("reglages").getAsString() : "",
+                        o.has("auto") && o.get("auto").getAsBoolean()));
             }
         } catch (Exception e) {
             Evenements.LOGGER.warn("Programme des événements illisible", e);
@@ -77,6 +97,12 @@ final class Programme {
             o.addProperty("date", s.date());
             o.addProperty("titre", s.titre());
             if (!s.description().isBlank()) o.addProperty("description", s.description());
+            if (!s.jeu().isBlank()) {
+                o.addProperty("jeu", nomDuJeu(s.jeu())); // affiché par le launcher et le site
+                o.addProperty("jeu_id", s.jeu());
+                o.addProperty("reglages", s.reglages());
+            }
+            if (s.auto()) o.addProperty("auto", true);
             o.addProperty("duree_h", 3);
             tableau.add(o);
         }
@@ -142,9 +168,10 @@ final class Programme {
 
     // ---------- Actions ----------
 
-    static Soiree ajouter(MinecraftServer serveur, ZonedDateTime date, String titre, String description) throws IOException {
+    static Soiree ajouter(MinecraftServer serveur, ZonedDateTime date, String titre, String description,
+                          String jeu, String reglages, boolean auto) throws IOException {
         List<Soiree> liste = aVenir(serveur);
-        Soiree s = new Soiree(date.withNano(0).toOffsetDateTime().toString(), titre, description);
+        Soiree s = new Soiree(date.withNano(0).toOffsetDateTime().toString(), titre, description, jeu, reglages, auto);
         liste.add(s);
         ecrire(serveur, liste);
         return s;
@@ -213,5 +240,37 @@ final class Programme {
     static void dire(ServerPlayer joueur, MinecraftServer serveur, String texte) {
         if (joueur != null) joueur.sendSystemMessage(net.minecraft.network.chat.Component.literal(texte));
         else serveur.sendSystemMessage(net.minecraft.network.chat.Component.literal(texte));
+    }
+
+    // ---------- Ouverture automatique ----------
+
+    private static final java.util.Set<String> RAPPELS = new java.util.HashSet<>();
+    private static final java.util.Set<String> OUVERTES = new java.util.HashSet<>();
+
+    /** Toutes les 20 s : rappel 15 min avant, puis ouverture de l'événement à l'heure (soirées « auto »). */
+    static void verifierHoraires(MinecraftServer serveur) {
+        ZonedDateTime maintenant = ZonedDateTime.now(FUSEAU);
+        for (Soiree s : aVenir(serveur)) {
+            if (!s.auto()) continue;
+            ZonedDateTime debut = ZonedDateTime.parse(s.date());
+            String cle = s.date() + s.titre();
+            if (maintenant.isAfter(debut.minusMinutes(15)) && maintenant.isBefore(debut) && RAPPELS.add(cle)) {
+                serveur.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "§6§l[Événement] §r§e« " + s.titre() + " » §7commence dans 15 minutes !"), false);
+            }
+            if (!maintenant.isBefore(debut) && maintenant.isBefore(debut.plusHours(3)) && OUVERTES.add(cle)) {
+                Evenements.ouvrirSoiree(serveur, s);
+            }
+        }
+    }
+
+    /** Lit « cle=valeur;cle=valeur ». */
+    static java.util.Map<String, String> lireReglages(String texte) {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (String morceau : texte.split(";")) {
+            int egal = morceau.indexOf('=');
+            if (egal > 0) m.put(morceau.substring(0, egal).trim(), morceau.substring(egal + 1).trim());
+        }
+        return m;
     }
 }
