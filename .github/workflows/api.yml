@@ -1,0 +1,41 @@
+name: Index API 26.3
+
+# Liste les signatures publiques de Minecraft + NeoForge (noms Mojang) pour vérifier le code avant de pousser.
+on:
+  workflow_dispatch:
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Préparer Minecraft
+        run: ./gradlew -p evenements compileJava
+      - name: Lister les signatures
+        run: |
+          set -e
+          mkdir -p api
+          for j in $(find ~/.gradle evenements/build build -name '*.jar' 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -qE 'net/minecraft/client/gui/components/EditBox.class|net/neoforged/neoforge/common/NeoForge.class'; then
+              echo "$j" >> api/jars.txt
+            fi
+          done
+          cat api/jars.txt
+          for j in $(sort -u api/jars.txt); do
+            n=$(basename "$j" .jar)
+            unzip -Z1 "$j" | grep '\.class$' | grep -E '^(net/minecraft|com/mojang|net/neoforged)/' | sed 's/\.class$//; s#/#.#g' > classes.txt
+            split -l 400 classes.txt part_
+            for p in part_*; do javap -public -cp "$j" $(cat $p) >> "api/$n.txt" 2>/dev/null || true; done
+            rm -f part_* classes.txt
+          done
+          ls -la api
+          tar -czf api.tar.gz api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-26.3
+          path: api.tar.gz
