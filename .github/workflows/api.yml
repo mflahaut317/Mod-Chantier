@@ -4,6 +4,9 @@ name: Index API 26.3
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   index:
     runs-on: ubuntu-latest
@@ -33,9 +36,13 @@ jobs:
             for p in part_*; do javap -public -cp "$j" $(cat $p) >> "api/$n.txt" 2>/dev/null || true; done
             rm -f part_* classes.txt
           done
+          gzip -9 api/*.txt
           ls -la api
-          tar -czf api.tar.gz api
-      - uses: actions/upload-artifact@v4
-        with:
-          name: api-26.3
-          path: api.tar.gz
+      - name: Publier sur la branche api-index
+        run: |
+          cd api
+          git init -q -b api-index
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Index API 26.3"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" api-index
