@@ -386,6 +386,20 @@ public class Evenements {
                                     dire(ctx, "§7Carte §e" + nom + " §7supprimée.");
                                     return 1;
                                 }))))
+                .then(Commands.literal("nettoyer").executes(ctx -> {
+                    // Retire tout sauf les joueurs, UNIQUEMENT dans le monde d'événement (jamais la survie)
+                    if (!organisateur(ctx)) return 0;
+                    var niveau = ctx.getSource().getServer().getLevel(ARENE);
+                    if (niveau == null) return 0;
+                    int n = 0;
+                    for (var en : niveau.getAllEntities()) {
+                        if (en instanceof net.minecraft.world.entity.player.Player || en.getTags().contains(Deguisement.TAG)) continue;
+                        en.discard();
+                        n++;
+                    }
+                    dire(ctx, "§aMonde d'événement nettoyé : " + n + " entité" + (n > 1 ? "s" : "") + " retirée" + (n > 1 ? "s" : "") + ".");
+                    return 1;
+                }))
                 .then(Commands.literal("spawn").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
                     ServerPlayer j = joueur(ctx);
