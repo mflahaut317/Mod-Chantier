@@ -325,25 +325,25 @@ public class EvenementScreen extends Screen {
         // Jeu préparé
         boolean jeu = !jeuPrevu.isEmpty();
         List<String> cartes = Recu.cartes.noms();
-        carte("Jeu", jeu ? "Cache-cache" : "Aucun", 170, 86, 112, 24, () -> {
+        carte("Jeu", jeu ? "Cache-cache" : "Aucun", 170, 86, 112, 28, () -> {
             jeuPrevu = jeu ? "" : "cachecache";
             rebuildWidgets();
         }).choisi(jeu);
-        carte("Mode", blocsPrevu ? "Blocs (Prop Hunt)" : "Classique", 287, 86, 112, 24, () -> {
+        carte("Mode", blocsPrevu ? "Blocs (Prop Hunt)" : "Classique", 287, 86, 112, 28, () -> {
             blocsPrevu = !blocsPrevu;
             rebuildWidgets();
         }).actif(jeu);
-        carte("Carte", cartePrevue.isEmpty() ? "Celle du moment" : cartePrevue, 170, 114, 112, 24, () -> {
+        carte("Carte", cartePrevue.isEmpty() ? "Celle du moment" : cartePrevue, 170, 119, 112, 28, () -> {
             int i = cartes.indexOf(cartePrevue);
             cartePrevue = i + 1 >= cartes.size() ? "" : cartes.get(i + 1);
             rebuildWidgets();
         }).actif(jeu && !cartes.isEmpty());
-        petit("−", 293, 127, () -> { secondesPrevues = Math.max(5, secondesPrevues - 5); rebuildWidgets(); }).actif(jeu);
-        petit("+", 327, 127, () -> { secondesPrevues = Math.min(300, secondesPrevues + 5); rebuildWidgets(); }).actif(jeu);
-        petit("−", 344, 127, () -> { minutesPrevues = Math.max(1, minutesPrevues - 1); rebuildWidgets(); }).actif(jeu);
-        petit("+", 384, 127, () -> { minutesPrevues = Math.min(60, minutesPrevues + 1); rebuildWidgets(); }).actif(jeu);
-        nombre(305, 127, 21, 11, secondesPrevues, 11, " s", 5, 300, v -> secondesPrevues = v).setEditable(jeu);
-        nombre(356, 127, 27, 11, minutesPrevues, 11, " min", 1, 60, v -> minutesPrevues = v).setEditable(jeu);
+        petit("−", 293, 133, () -> { secondesPrevues = Math.max(5, secondesPrevues - 5); rebuildWidgets(); }).actif(jeu);
+        petit("+", 325, 133, () -> { secondesPrevues = Math.min(300, secondesPrevues + 5); rebuildWidgets(); }).actif(jeu);
+        petit("−", 343, 133, () -> { minutesPrevues = Math.max(1, minutesPrevues - 1); rebuildWidgets(); }).actif(jeu);
+        petit("+", 382, 133, () -> { minutesPrevues = Math.min(60, minutesPrevues + 1); rebuildWidgets(); }).actif(jeu);
+        nombre(305, 133, 20, 11, secondesPrevues, 11, " s", 5, 300, v -> secondesPrevues = v).setEditable(jeu);
+        nombre(355, 133, 27, 11, minutesPrevues, 11, " min", 1, 60, v -> minutesPrevues = v).setEditable(jeu);
         // Publier / Annuler
         bouton(Bouton.Genre.PRINCIPAL, "Publier", 170, 217, 174, 23, b -> publier());
         bouton(Bouton.Genre.SECONDAIRE, "Annuler", 349, 217, 50, 23, b -> aller(Onglet.PROGRAMME));
@@ -361,7 +361,7 @@ public class EvenementScreen extends Screen {
         }
         if (onglet == Onglet.NOUVEAU) {
             double x = clic.x() - x0, y = clic.y() - y0;
-            if (x >= 170 && x <= 399 && y >= 143 && y <= 168) {
+            if (x >= 170 && x <= 399 && y >= 153 && y <= 178) {
                 autoPrevu = !autoPrevu;
                 return true;
             }
@@ -540,16 +540,16 @@ public class EvenementScreen extends Screen {
                 Kit.contour(g, x + 170, y + 51, 90, 18, 0x1AFFFFFF);
                 Kit.plein(g, x + 265, y + 51, 134, 18, 0x59000000);
                 Kit.contour(g, x + 265, y + 51, 134, 18, 0x1AFFFFFF);
-                Kit.carte(g, x + 287, y + 114, 112, 24, false, theme);
+                Kit.carte(g, x + 287, y + 119, 112, 28, false, theme);
                 // interrupteur « Ouvrir tout seul »
                 long maintenant = System.nanoTime();
                 float dt = dernierDessin == 0 ? 1f : Math.min(0.1f, (maintenant - dernierDessin) / 1e9f);
                 dernierDessin = maintenant;
                 interrupteur += ((autoPrevu ? 1f : 0f) - interrupteur) * Math.min(1f, dt * 12f);
                 float t = interrupteur;
-                Kit.plein(g, x + 170, y + 143, 229, 25, melange(0x0DFFFFFF, Theme.alpha(theme.accent(), 26), t));
-                Kit.plein(g, x + 176, y + 150, 17, 10, melange(0x33FFFFFF, theme.accent(), t));
-                Kit.rond(g, x + 177 + Math.round(7 * t), y + 151, 8, melange(0xFF8A8F9C, theme.surAccent(), t));
+                Kit.plein(g, x + 170, y + 153, 229, 25, melange(0x0DFFFFFF, Theme.alpha(theme.accent(), 26), t));
+                Kit.plein(g, x + 176, y + 160, 17, 10, melange(0x33FFFFFF, theme.accent(), t));
+                Kit.rond(g, x + 177 + Math.round(7 * t), y + 161, 8, melange(0xFF8A8F9C, theme.surAccent(), t));
             }
             case JEUX -> {
                 int lc = (LG - 5) / 2;
@@ -649,14 +649,14 @@ public class EvenementScreen extends Screen {
         Kit.ecrire(g, "Description", 11, false, x + 265, y + HAUT, theme.doux());
         Kit.section(g, "Jeu préparé", x + 170, y + 78, theme);
         boolean jeu = !jeuPrevu.isEmpty();
-        Kit.ecrire(g, "Temps", 11, false, x + 293, y + 117, theme.doux());
+        Kit.ecrire(g, "Temps", 11, false, x + 293, y + 125, theme.doux());
         int c = jeu ? theme.texte() : theme.doux();
         String quand = jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
                 + String.format(Locale.ROOT, " à %02dh%02d", heure, minute);
         Kit.ecrire(g, Kit.couper(autoPrevu ? "Ouvrir tout seul " + quand : "Ouverture à la main (" + quand + ")", 12, true, 199),
-                12, true, x + 198, y + 148, theme.texte());
+                12, true, x + 198, y + 158, theme.texte());
         Kit.ecrire(g, Kit.couper(autoPrevu ? "Rappel aux joueurs 15 min avant · le jeu est prêt dans l'onglet Jeux"
-                : "Clique pour que le serveur ouvre l'événement tout seul", 10, false, 199), 10, false, x + 198, y + 158, theme.doux());
+                : "Clique pour que le serveur ouvre l'événement tout seul", 10, false, 199), 10, false, x + 198, y + 168, theme.doux());
     }
 
     private void textesJeux(GuiGraphicsExtractor g, Paquets.Etat e) {
