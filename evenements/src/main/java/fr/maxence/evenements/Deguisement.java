@@ -6,7 +6,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -48,16 +47,14 @@ final class Deguisement {
     }
 
     private static void creer(MinecraftServer serveur, ServerPlayer j, Bloc b) {
-        String tagJoueur = "cc_" + j.getUUID();
+        // UUID choisi d'avance : on retrouve l'entité tout de suite après l'avoir fait apparaître
+        UUID id = UUID.randomUUID();
+        int[] t = net.minecraft.core.UUIDUtil.uuidToIntArray(id);
         Outils.commande(serveur, String.format(java.util.Locale.ROOT,
-                "execute in %s run summon minecraft:block_display %.3f %.3f %.3f {Tags:[\"%s\",\"%s\"],teleport_duration:1,block_state:%s}",
+                "execute in %s run summon minecraft:block_display %.3f %.3f %.3f {UUID:[I;%d,%d,%d,%d],Tags:[\"%s\"],teleport_duration:1,block_state:%s}",
                 j.level().dimension().identifier(), j.getX() - 0.5, j.getY(), j.getZ() - 0.5,
-                TAG, tagJoueur, NbtUtils.writeBlockState(b.etat)));
-        if (j.level() instanceof ServerLevel niveau) {
-            for (Display.BlockDisplay d : niveau.getEntities(EntityType.BLOCK_DISPLAY, e -> e.getTags().contains(tagJoueur))) {
-                b.entite = d;
-            }
-        }
+                t[0], t[1], t[2], t[3], TAG, NbtUtils.writeBlockState(b.etat)));
+        b.entite = j.level() instanceof ServerLevel niveau && niveau.getEntity(id) instanceof Display.BlockDisplay d ? d : null;
     }
 
     /** Clic droit sur un bloc : le caché prend son apparence. Renvoie vrai si le clic a été utilisé. */
