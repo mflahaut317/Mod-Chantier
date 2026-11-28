@@ -54,7 +54,7 @@ final class Deguisement {
                 j.level().dimension().identifier(), j.getX() - 0.5, j.getY(), j.getZ() - 0.5,
                 TAG, tagJoueur, NbtUtils.writeBlockState(b.etat)));
         if (j.level() instanceof ServerLevel niveau) {
-            for (Display.BlockDisplay d : niveau.getEntities(EntityType.BLOCK_DISPLAY, e -> e.entityTags().contains(tagJoueur))) {
+            for (Display.BlockDisplay d : niveau.getEntities(EntityType.BLOCK_DISPLAY, e -> e.getTags().contains(tagJoueur))) {
                 b.entite = d;
             }
         }
