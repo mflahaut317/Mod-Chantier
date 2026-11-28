@@ -98,7 +98,7 @@ final class CacheCache {
             }
             Outils.message(joueurs, "§6§l[Cache-cache blocs] §r§e" + nom + " §7cherche. §7" + CACHES.size()
                     + " cachés déguisés en blocs, " + minutes + " min de recherche.");
-            Outils.message(joueurs, "§7Cachés : §eclic droit §7sur un bloc pour en prendre l'apparence, §eaccroupis-toi §7pour te figer sur la grille."
+            Outils.message(joueurs, "§7Cachés : §eclic droit §7sur un bloc pour en prendre l'apparence, §eaccroupis-toi §7pour te figer sur la grille (encore une fois pour bouger)."
                     + " Chercheurs : §etapez §7les blocs suspects !");
         } else {
             Outils.message(joueurs, "§6§l[Cache-cache] §r§e" + nom + " §7cherche. §7" + CACHES.size()

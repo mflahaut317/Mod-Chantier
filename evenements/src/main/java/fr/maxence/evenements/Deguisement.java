@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Cache-cache « blocs » (Prop Hunt) : le caché devient invisible et un vrai bloc (block_display) le suit.
- * Clic droit sur un bloc = se transformer en ce bloc. S'accroupir = se figer pile sur la grille, comme un vrai bloc.
+ * Clic droit sur un bloc = se transformer en ce bloc. S'accroupir = se figer / se libérer (interrupteur).
  * Tout se fait côté serveur : rien à installer en plus chez les joueurs.
  */
 final class Deguisement {
@@ -26,7 +26,8 @@ final class Deguisement {
     private static final class Bloc {
         Display.BlockDisplay entite;
         BlockState etat;
-        BlockPos fige; // case où le bloc est figé (accroupi), ou null s'il suit le joueur
+        BlockPos fige; // case où le bloc est figé, ou null s'il suit le joueur
+        boolean accroupiAvant; // pour repérer le moment où il s'accroupit (interrupteur)
     }
 
     private static final Map<UUID, Bloc> BLOCS = new HashMap<>();
@@ -70,7 +71,7 @@ final class Deguisement {
         }
         j.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                 "§7Tu es maintenant : §e" + etat.getBlock().getName().getString()
-                        + " §8(accroupis-toi pour te figer pile sur la grille)"), true);
+                        + " §8(accroupis-toi pour te figer, encore pour bouger)"), true);
         Outils.son(serveur, j, "minecraft:entity.illusioner.mirror_move");
         return true;
     }
@@ -93,16 +94,22 @@ final class Deguisement {
                 creer(serveur, j, b);
                 if (b.entite == null) continue;
             }
-            if (j.isShiftKeyDown()) {
+            // S'accroupir = interrupteur : un appui fige le bloc pile sur la grille, un autre le libère
+            boolean accroupi = j.isShiftKeyDown();
+            if (accroupi && !b.accroupiAvant) {
                 if (b.fige == null) {
-                    // Se figer : le joueur est recentré sur sa case, le bloc se cale sur la grille
                     b.fige = j.blockPosition();
-                    j.teleportTo(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5);
-                } else if (j.distanceToSqr(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5) > 0.36) {
-                    b.fige = null; // il a bougé (accroupi) hors de sa case : le bloc le suit de nouveau
+                    j.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                            "§aFigé §7— accroupis-toi encore pour bouger"), true);
+                } else {
+                    b.fige = null;
+                    j.sendSystemMessage(net.minecraft.network.chat.Component.literal("§eTu peux bouger"), true);
                 }
-            } else {
-                b.fige = null;
+            }
+            b.accroupiAvant = accroupi;
+            // Figé : le joueur reste au centre de sa case (on le replace s'il essaie de marcher)
+            if (b.fige != null && j.distanceToSqr(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5) > 0.0025) {
+                j.teleportTo(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5);
             }
             double x = b.fige != null ? b.fige.getX() : j.getX() - 0.5;
             double y = b.fige != null ? b.fige.getY() : j.getY();
