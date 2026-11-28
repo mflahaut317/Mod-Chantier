@@ -159,7 +159,8 @@ public class EvenementScreen extends Screen {
         /** Nombre + unité centrés entre « − » et « + » (recalculé à chaque image, car la largeur change en tapant). */
         void placer() {
             String v = getValue().isEmpty() ? " " : getValue();
-            int ln = Kit.largeur(v, px, true), total = ln + Kit.largeur(suffixe, px, true);
+            // pendant la saisie : le nombre et le curseur seuls ; sinon : nombre + unité
+            int ln = Kit.largeur(v, px, true), total = ln + (isFocused() ? 4 : Kit.largeur(suffixe, px, true));
             setX(centre - total / 2);
             // largeur fixe généreuse : Minecraft mesure avec sa police pixel (plus large que Montserrat) et ferait
             // défiler le texte, cachant les premiers chiffres tapés
@@ -443,7 +444,7 @@ public class EvenementScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, delta);
         // unité (« s », « min ») juste après le nombre tapé
         for (ChampNombre n : nombres) {
-            if (n.suffixe.isEmpty()) continue;
+            if (n.suffixe.isEmpty() || n.isFocused()) continue;
             String v = n.getValue().isEmpty() ? " " : n.getValue();
             int xs = n.getX() + Kit.largeur(v, n.px, true);
             g.text(font, Kit.texte(n.suffixe, n.px, true), xs, n.getY(), n.modifiable ? theme.texte() : theme.doux(), false);
