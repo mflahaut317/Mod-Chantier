@@ -126,7 +126,7 @@ public class EvenementScreen extends Screen {
     }
 
     /** Champ de compteur : au clic il se vide pour taper le nombre ; s'il reste vide, l'ancienne valeur revient. */
-    private static final class ChampNombre extends EditBox {
+    private final class ChampNombre extends EditBox {
         final String suffixe;
         final int px, centre;
         String avant = "";
@@ -154,6 +154,17 @@ public class EvenementScreen extends Screen {
                 setValue(avant);
             }
             super.setFocused(focus);
+        }
+
+        /** Entrée valide la saisie : le champ perd la main et l'unité revient. */
+        @Override
+        public boolean keyPressed(net.minecraft.client.input.KeyEvent touche) {
+            if (touche.isConfirmation()) {
+                EvenementScreen.this.setFocused(null);
+                setFocused(false);
+                return true;
+            }
+            return super.keyPressed(touche);
         }
 
         /** Nombre + unité centrés entre « − » et « + » (recalculé à chaque image, car la largeur change en tapant). */
@@ -341,6 +352,13 @@ public class EvenementScreen extends Screen {
     /** L'interrupteur « Ouvrir tout seul » se clique sur toute sa ligne. */
     @Override
     public boolean mouseClicked(MouseButtonEvent clic, boolean double_) {
+        // Clic en dehors d'un compteur en cours de saisie : on valide (l'unité revient)
+        for (ChampNombre n : nombres) {
+            if (n.isFocused() && !n.isMouseOver(clic.x(), clic.y())) {
+                setFocused(null);
+                n.setFocused(false);
+            }
+        }
         if (onglet == Onglet.NOUVEAU) {
             double x = clic.x() - x0, y = clic.y() - y0;
             if (x >= 170 && x <= 399 && y >= 143 && y <= 168) {
