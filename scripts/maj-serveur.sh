@@ -13,7 +13,7 @@ BASE="https://github.com/$DEPOT/releases/download/dernier"
 MODS=("chantier:Chantier" "souvenirs:Souvenirs" "tableau:Tableau" "durabilite:Durabilite" "visage:Visage" "pixelpotes:PixelPotes" "evenements:Evenements")
 
 # -1. Le script se met à jour tout seul (nouveaux mods ajoutés à la liste, corrections…)
-SCRIPT_URL="https://raw.githubusercontent.com/mflahaut317/Mod-Chantier/main/scripts/maj-serveur.sh"
+SCRIPT_URL="https://raw.githubusercontent.com/mflahaut317/Mod-Chantier/main/scripts/maj-serveur.sh?t=$(date +%s)"
 if [ -z "${MAJ_SCRIPT_A_JOUR:-}" ]; then
     NOUVEAU=$(mktemp)
     if curl -fsSL "$SCRIPT_URL" -o "$NOUVEAU" && [ -s "$NOUVEAU" ] && ! cmp -s "$NOUVEAU" "$0"; then
@@ -30,7 +30,12 @@ sudo -v || { echo "Mot de passe sudo refusé : rien n'a été fait."; exit 1; }
 
 # 1. Dernières versions publiées
 echo "Recherche des dernières versions…"
-RELEASE=$(curl -fsSL "https://api.github.com/repos/$DEPOT/releases/tags/dernier")
+# Page des fichiers de la release (pas l'API GitHub : elle est limitée à 60 demandes par heure et par maison,
+# vite atteintes avec les launchers). En secours seulement : l'API.
+RELEASE=$(curl -fsSL "https://github.com/$DEPOT/releases/expanded_assets/dernier" 2>/dev/null \
+    | grep -oE '[a-z]+-[0-9]+\.[0-9]+\.[0-9]+\.jar' | sed 's/.*/"&"/' | sort -u) || true
+[ -n "$RELEASE" ] || RELEASE=$(curl -fsSL "https://api.github.com/repos/$DEPOT/releases/tags/dernier") \
+    || { echo "GitHub ne répond pas (trop de demandes ?) : réessaie dans quelques minutes."; exit 1; }
 
 # 2. Pack des joueurs (packwiz + GitHub) : seuls les mods qui ont une nouvelle version sont touchés
 cd "$PACK"
