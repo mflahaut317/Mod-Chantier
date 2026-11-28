@@ -393,7 +393,7 @@ public class Evenements {
                     if (niveau == null) return 0;
                     int n = 0;
                     for (var en : niveau.getAllEntities()) {
-                        if (en instanceof net.minecraft.world.entity.player.Player || en.getTags().contains(Deguisement.TAG)) continue;
+                        if (en instanceof net.minecraft.world.entity.player.Player || en instanceof net.minecraft.world.entity.Display.BlockDisplay) continue;
                         en.discard();
                         n++;
                     }
