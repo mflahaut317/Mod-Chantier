@@ -117,7 +117,15 @@ public class Bouton extends AbstractButton {
             }
             case PETIT -> {
                 Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(26 + 20 * a)));
-                centre(g, true, active ? theme.texte() : theme.doux());
+                int c = active ? theme.texte() : theme.doux();
+                // « − » et « + » dessinés au trait : parfaitement centrés (les glyphes de police ne le sont pas)
+                if (texte.equals("−") || texte.equals("-") || texte.equals("+")) {
+                    int cx = x + l / 2, cy = y + h / 2, d = Math.max(2, Math.min(l, h) / 4);
+                    g.fill(cx - d, cy, cx + d + 1, cy + 1, c);
+                    if (texte.equals("+")) g.fill(cx, cy - d, cx + 1, cy + d + 1, c);
+                } else {
+                    centre(g, true, c);
+                }
             }
             case JOUR -> {
                 if (choisi) Kit.plein(g, x, y, l, h, theme.accent());

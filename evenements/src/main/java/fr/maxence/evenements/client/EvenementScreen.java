@@ -539,17 +539,18 @@ public class EvenementScreen extends Screen {
         String[] j = {"L", "M", "M", "J", "V", "S", "D"};
         for (int i = 0; i < 7; i++) Kit.ecrireCentre(g, j[i], 10, true, x + 20 + i * 19 + 8, y + 70, theme.doux());
         Kit.section(g, "Heure", x + 18, y + 198, theme);
-        Kit.ecrireCentre(g, String.format(Locale.ROOT, "%02d", heure), 18, true, x + 54, y + 217, theme.texte());
-        Kit.ecrireCentre(g, ":", 18, true, x + 88, y + 217, theme.texte());
-        Kit.ecrireCentre(g, String.format(Locale.ROOT, "%02d", minute), 18, true, x + 121, y + 217, theme.texte());
+        String hh = String.format(Locale.ROOT, "%02d", heure), mm = String.format(Locale.ROOT, "%02d", minute);
+        Kit.ecrireMilieu(g, hh, 18, true, x + 53 - Kit.largeur(hh, 18, true) / 2, y + 216, 11, theme.texte());
+        Kit.ecrireMilieu(g, ":", 18, true, x + 88 - Kit.largeur(":", 18, true) / 2, y + 216, 11, theme.texte());
+        Kit.ecrireMilieu(g, mm, 18, true, x + 120 - Kit.largeur(mm, 18, true) / 2, y + 216, 11, theme.texte());
         Kit.ecrire(g, "Titre", 11, false, x + 170, y + HAUT, theme.doux());
         Kit.ecrire(g, "Description", 11, false, x + 265, y + HAUT, theme.doux());
         Kit.section(g, "Jeu préparé", x + 170, y + 78, theme);
         boolean jeu = !jeuPrevu.isEmpty();
         Kit.ecrire(g, "Temps", 11, false, x + 293, y + 117, theme.doux());
         int c = jeu ? theme.texte() : theme.doux();
-        Kit.ecrireCentre(g, secondesPrevues + " s", 11, true, x + 316, y + 129, c);
-        Kit.ecrireCentre(g, minutesPrevues + " min", 11, true, x + 369, y + 129, c);
+        Kit.ecrireMilieu(g, secondesPrevues + " s", 11, true, x + 316 - Kit.largeur(secondesPrevues + " s", 11, true) / 2, y + 127, 11, c);
+        Kit.ecrireMilieu(g, minutesPrevues + " min", 11, true, x + 369 - Kit.largeur(minutesPrevues + " min", 11, true) / 2, y + 127, 11, c);
         String quand = jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
                 + String.format(Locale.ROOT, " à %02dh%02d", heure, minute);
         Kit.ecrire(g, Kit.couper(autoPrevu ? "Ouvrir tout seul " + quand : "Ouverture à la main (" + quand + ")", 12, true, 199),
@@ -563,9 +564,8 @@ public class EvenementScreen extends Screen {
         int lc = (LG - 5) / 2, xt = x + G + lc + 5;
         Kit.section(g, e.jeuEnCours() ? "Cache-cache · partie en cours" : "Cache-cache", x + G, y + HAUT, theme);
         Kit.ecrire(g, "Temps", 11, false, xt + 6, y + 90, theme.doux());
-        Kit.ecrireCentre(g, secondes + " s", 11, true, xt + 30, y + 100, theme.texte());
-        Kit.ecrire(g, "·", 11, true, xt + 56, y + 100, theme.doux());
-        Kit.ecrireCentre(g, minutes + " min", 11, true, xt + 90, y + 100, theme.texte());
+        Kit.ecrireMilieu(g, secondes + " s", 11, true, xt + 30 - Kit.largeur(secondes + " s", 11, true) / 2, y + 98, 11, theme.texte());
+        Kit.ecrireMilieu(g, minutes + " min", 11, true, xt + 90 - Kit.largeur(minutes + " min", 11, true) / 2, y + 98, 11, theme.texte());
         Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 120, theme.doux());
         listeJoueurs(g, e, "prêt");
         String aide = e.participants().size() < 2 ? "Il faut au moins 2 joueurs dans le monde d'événement."
