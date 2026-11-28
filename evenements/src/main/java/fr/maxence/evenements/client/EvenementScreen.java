@@ -132,7 +132,9 @@ public class EvenementScreen extends Screen {
     private EditBox nombre(int x, int y, int l, int h, int valeur, int px, String suffixe, int min, int max,
                            java.util.function.IntConsumer rappel) {
         int yt = y + (h - Kit.hauteur(px) + 1) / 2 - Kit.decalage(px);
-        EditBox e = addRenderableWidget(new EditBox(font, x0 + x, y0 + yt, l, 9, Component.literal(suffixe)));
+        // Le centrage de Minecraft ignore le suffixe (« s », « min ») : on décale la zone de la moitié du suffixe
+        int ds = Kit.largeur(suffixe, px, true) / 2;
+        EditBox e = addRenderableWidget(new EditBox(font, x0 + x - ds, y0 + yt, l, 9, Component.literal(suffixe)));
         e.setBordered(false);
         e.setCentered(true);
         e.setTextColorUneditable(theme.doux());
