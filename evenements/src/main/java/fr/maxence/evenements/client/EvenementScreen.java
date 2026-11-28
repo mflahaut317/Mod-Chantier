@@ -161,7 +161,9 @@ public class EvenementScreen extends Screen {
             String v = getValue().isEmpty() ? " " : getValue();
             int ln = Kit.largeur(v, px, true), total = ln + Kit.largeur(suffixe, px, true);
             setX(centre - total / 2);
-            setWidth(ln + 2);
+            // largeur fixe généreuse : Minecraft mesure avec sa police pixel (plus large que Montserrat) et ferait
+            // défiler le texte, cachant les premiers chiffres tapés
+            if (getWidth() != 40) setWidth(40);
         }
     }
 
