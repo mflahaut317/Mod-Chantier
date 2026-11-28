@@ -62,6 +62,9 @@ public class EvenementScreen extends Screen {
     private static String dernierPreset = "";
     private String nomCarte = "";
     private int invite = 0;
+    // Interrupteur « Ouvrir tout seul » : le bouton glisse en douceur
+    private float interrupteur = 1f;
+    private long dernierDessin;
 
     private record Soiree(String date, String titre, String description, String jeu) {}
 
@@ -434,9 +437,14 @@ public class EvenementScreen extends Screen {
                 Kit.contour(g, x + 265, y + 51, 134, 18, 0x1AFFFFFF);
                 Kit.carte(g, x + 287, y + 114, 112, 24, false, theme);
                 // interrupteur « Ouvrir tout seul »
-                Kit.plein(g, x + 170, y + 143, 229, 25, autoPrevu ? Theme.alpha(theme.accent(), 26) : 0x0DFFFFFF);
-                Kit.plein(g, x + 176, y + 150, 17, 10, autoPrevu ? theme.accent() : 0x33FFFFFF);
-                Kit.rond(g, x + (autoPrevu ? 184 : 177), y + 151, 8, autoPrevu ? theme.surAccent() : 0xFF8A8F9C);
+                long maintenant = System.nanoTime();
+                float dt = dernierDessin == 0 ? 1f : Math.min(0.1f, (maintenant - dernierDessin) / 1e9f);
+                dernierDessin = maintenant;
+                interrupteur += ((autoPrevu ? 1f : 0f) - interrupteur) * Math.min(1f, dt * 12f);
+                float t = interrupteur;
+                Kit.plein(g, x + 170, y + 143, 229, 25, melange(0x0DFFFFFF, Theme.alpha(theme.accent(), 26), t));
+                Kit.plein(g, x + 176, y + 150, 17, 10, melange(0x33FFFFFF, theme.accent(), t));
+                Kit.rond(g, x + 177 + Math.round(7 * t), y + 151, 8, melange(0xFF8A8F9C, theme.surAccent(), t));
             }
             case JEUX -> {
                 int lc = (LG - 5) / 2;
@@ -564,6 +572,15 @@ public class EvenementScreen extends Screen {
                 : blocs ? "Clic droit sur un bloc pour le copier. Accroupis-toi pour te figer."
                 : "Un coup de poing sur un caché = trouvé !";
         Kit.paragraphe(g, aide, 11, x + XD + 12, y + BAS - 30, LD - 24, 0xFFE9E0C4);
+    }
+
+    private static int melange(int a, int b, float t) {
+        int r = 0;
+        for (int dec = 0; dec <= 24; dec += 8) {
+            int ca = (a >>> dec) & 0xFF, cb = (b >>> dec) & 0xFF;
+            r |= (Math.round(ca + (cb - ca) * t) & 0xFF) << dec;
+        }
+        return r;
     }
 
     private static String nomDuJeu(String id) {

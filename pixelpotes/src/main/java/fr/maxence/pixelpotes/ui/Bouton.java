@@ -30,6 +30,9 @@ public class Bouton extends AbstractButton {
     private String etiquette = "";
     private boolean choisi;
     private int taille;
+    // Animation douce du survol (0 = repos, 1 = survolé), comme les transitions de la maquette
+    private float survolAnime;
+    private long dernierDessin;
 
     public Bouton(int x, int y, int l, int h, String texte, Genre genre, Theme theme, Runnable action) {
         super(x, y, l, h, Kit.gras(texte));
@@ -77,22 +80,27 @@ public class Bouton extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float pt) {
         int x = getX(), y = getY(), l = getWidth(), h = getHeight();
         boolean survol = isHoveredOrFocused() && active;
+        long maintenant = System.nanoTime();
+        float dt = dernierDessin == 0 ? 1f : Math.min(0.1f, (maintenant - dernierDessin) / 1e9f);
+        dernierDessin = maintenant;
+        survolAnime += ((survol ? 1f : 0f) - survolAnime) * Math.min(1f, dt * 14f);
+        float a = survolAnime;
         switch (genre) {
             case PRINCIPAL -> {
                 // lueur douce autour du bouton (box-shadow 0 0 22px de la maquette)
-                if (active) Kit.halo(g, x, y, l, h, Theme.alpha(theme.accent(), survol ? 130 : 90));
+                if (active) Kit.halo(g, x, y, l, h, Theme.alpha(theme.accent(), Math.round(90 + 60 * a)));
                 Kit.plein(g, x, y, l, h, active ? theme.accent() : Theme.alpha(theme.accent(), 110));
-                if (survol) Kit.plein(g, x, y, l, h, 0x1FFFFFFF);
+                if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(31 * a)));
                 centre(g, true, theme.surAccent());
             }
             case SECONDAIRE -> {
-                if (survol) Kit.plein(g, x, y, l, h, 0x0FFFFFFF);
-                Kit.contour(g, x, y, l, h, survol ? 0x40FFFFFF : 0x1FFFFFFF);
+                if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(15 * a)));
+                Kit.contour(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(31 + 33 * a)));
                 centre(g, true, active ? 0xFFD7D8DA : theme.doux());
             }
             case CARTE -> {
                 Kit.carte(g, x, y, l, h, choisi, theme);
-                if (survol && !choisi) Kit.contour(g, x, y, l, h, 0x30FFFFFF);
+                if (a > 0.01f && !choisi) Kit.contour(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(48 * a)));
                 int px = 6; // padding 12 px de maquette
                 if (etiquette.isEmpty()) {
                     Kit.ecrireMilieu(g, texte, taille, true, x + px, y, h, active ? theme.texte() : theme.doux());
@@ -104,19 +112,29 @@ public class Bouton extends AbstractButton {
             }
             case ONGLET -> {
                 if (choisi) Kit.plein(g, x, y, l, h, theme.accent());
-                else if (survol) Kit.plein(g, x, y, l, h, 0x0FFFFFFF);
-                centre(g, choisi, choisi ? theme.surAccent() : (survol ? theme.texte() : theme.doux()));
+                else if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(15 * a)));
+                centre(g, choisi, choisi ? theme.surAccent() : melange(theme.doux(), theme.texte(), a));
             }
             case PETIT -> {
-                Kit.plein(g, x, y, l, h, survol ? 0x2EFFFFFF : 0x1AFFFFFF);
+                Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(26 + 20 * a)));
                 centre(g, true, active ? theme.texte() : theme.doux());
             }
             case JOUR -> {
                 if (choisi) Kit.plein(g, x, y, l, h, theme.accent());
-                else Kit.plein(g, x, y, l, h, survol ? 0x1AFFFFFF : 0x0FFFFFFF);
+                else Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(15 + 11 * a)));
                 centre(g, true, choisi ? theme.surAccent() : (active ? theme.texte() : 0xFF555A66));
             }
         }
+    }
+
+    /** Mélange de deux couleurs (t = 0 : a, t = 1 : b). */
+    static int melange(int a, int b, float t) {
+        int r = 0;
+        for (int dec = 0; dec <= 24; dec += 8) {
+            int ca = (a >>> dec) & 0xFF, cb = (b >>> dec) & 0xFF;
+            r |= (Math.round(ca + (cb - ca) * t) & 0xFF) << dec;
+        }
+        return r;
     }
 
     private void centre(GuiGraphicsExtractor g, boolean gras, int couleur) {

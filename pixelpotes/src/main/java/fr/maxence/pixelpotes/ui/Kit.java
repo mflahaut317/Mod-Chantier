@@ -21,12 +21,6 @@ import net.minecraft.world.item.ItemStack;
 public final class Kit {
     private Kit() {}
 
-    static final Identifier PANNEAU = id("kit/panneau");
-    static final Identifier BLOC = id("kit/bouton");
-    static final Identifier CONTOUR = id("kit/contour");
-    static final Identifier PETIT = id("kit/petit");
-    static final Identifier ROND = id("kit/rond");
-    static final Identifier HALO = id("kit/halo");
 
     /** Tailles de police disponibles (px de maquette) : assets/pixelpotes/font/m&lt;px&gt;[g].json */
     private static final int[] TAILLES = {10, 11, 12, 13, 14, 15, 17, 18, 20, 24};
@@ -119,7 +113,52 @@ public final class Kit {
         return s + "…";
     }
 
-    // ---------- Formes ----------
+    // ---------- Formes (textures haute définition : arrondis et lueurs lisses au pixel près de l'écran) ----------
+
+    private static final Identifier T_PLEIN = id("textures/gui/kit/plein.png");
+    private static final Identifier T_LUEUR = id("textures/gui/kit/lueur.png");
+    private static final Identifier T_DISQUE = id("textures/gui/kit/disque.png");
+    private static final int TEX = 128, BORD = 32, BORD_LUEUR = 48;
+
+    private static Identifier contourTex(int r) {
+        return id("textures/gui/kit/contour" + Math.max(3, Math.min(9, r)) + ".png");
+    }
+
+    /**
+     * Découpage en 9 morceaux d'une texture 128 px dont le bord fait b texels, dessiné avec un bord de r unités :
+     * les coins gardent toute la finesse de la texture au lieu des « gros pixels » de l'interface.
+     */
+    private static void morceaux(GuiGraphicsExtractor g, Identifier tex, int b, int x, int y, int l, int h, int r, int couleur) {
+        if (l <= 0 || h <= 0) return;
+        r = Math.max(1, Math.min(r, Math.min(l, h) / 2));
+        int m = TEX - 2 * b; // partie centrale de la texture
+        int lc = l - 2 * r, hc = h - 2 * r;
+        // coins
+        bloc(g, tex, x, y, 0, 0, r, r, b, b, couleur);
+        bloc(g, tex, x + l - r, y, TEX - b, 0, r, r, b, b, couleur);
+        bloc(g, tex, x, y + h - r, 0, TEX - b, r, r, b, b, couleur);
+        bloc(g, tex, x + l - r, y + h - r, TEX - b, TEX - b, r, r, b, b, couleur);
+        // bords et centre
+        if (lc > 0) {
+            bloc(g, tex, x + r, y, b, 0, lc, r, m, b, couleur);
+            bloc(g, tex, x + r, y + h - r, b, TEX - b, lc, r, m, b, couleur);
+        }
+        if (hc > 0) {
+            bloc(g, tex, x, y + r, 0, b, r, hc, b, m, couleur);
+            bloc(g, tex, x + l - r, y + r, TEX - b, b, r, hc, b, m, couleur);
+        }
+        if (lc > 0 && hc > 0) bloc(g, tex, x + r, y + r, b, b, lc, hc, m, m, couleur);
+    }
+
+    private static void bloc(GuiGraphicsExtractor g, Identifier tex, int x, int y, int u, int v, int l, int h, int lu, int hv, int couleur) {
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, l, h, lu, hv, TEX, TEX, couleur);
+    }
+
+    /** Rayon d'arrondi selon la taille (comme les border-radius de la maquette). */
+    private static int rayon(int l, int h) {
+        int c = Math.min(l, h);
+        return c >= 60 ? 9 : c >= 18 ? 6 : c >= 12 ? 5 : 4;
+    }
 
     /** Assombrit le jeu derrière l'écran, ou affiche l'image de fond du thème. */
     public static void fond(GuiGraphicsExtractor g, int largeur, int hauteur, Theme t) {
@@ -131,28 +170,30 @@ public final class Kit {
 
     /** Grand panneau arrondi en verre sombre, avec un liseré clair. */
     public static void panneau(GuiGraphicsExtractor g, int x, int y, int l, int h, Theme t) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, PANNEAU, x - 1, y - 1, l + 2, h + 2, t.bord());
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, PANNEAU, x, y, l, h, t.panneau());
+        morceaux(g, T_LUEUR, BORD_LUEUR, x - 6, y - 4, l + 12, h + 16, 16, 0x8C000000); // ombre portée douce
+        morceaux(g, T_PLEIN, BORD, x, y, l, h, 9, t.panneau());
+        morceaux(g, contourTex(9), BORD, x, y, l, h, 9, t.bord());
     }
 
     /** Zone arrondie de couleur unie (cartes, fonds de colonne, bulles d'aide). */
     public static void plein(GuiGraphicsExtractor g, int x, int y, int l, int h, int couleur) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, h < 10 || l < 10 ? PETIT : BLOC, x, y, l, h, couleur);
+        morceaux(g, T_PLEIN, BORD, x, y, l, h, rayon(l, h), couleur);
     }
 
     /** Disque (point d'état, bouton d'interrupteur). */
     public static void rond(GuiGraphicsExtractor g, int x, int y, int taille, int couleur) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, ROND, x, y, taille, taille, couleur);
+        bloc(g, T_DISQUE, x, y, 0, 0, taille, taille, TEX, TEX, couleur);
     }
 
     /** Lueur douce autour d'une zone (halo des boutons principaux, point lumineux). */
     public static void halo(GuiGraphicsExtractor g, int x, int y, int l, int h, int couleur) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, HALO, x - 8, y - 8, l + 16, h + 16, couleur);
+        morceaux(g, T_LUEUR, BORD_LUEUR, x - 10, y - 10, l + 20, h + 20, 16, couleur);
     }
 
-    /** Contour arrondi d'1 px. */
+    /** Contour arrondi d'1 unité. */
     public static void contour(GuiGraphicsExtractor g, int x, int y, int l, int h, int couleur) {
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, CONTOUR, x, y, l, h, couleur);
+        int r = rayon(l, h);
+        morceaux(g, contourTex(r), BORD, x, y, l, h, r, couleur);
     }
 
     /** Carte de la maquette : fond blanc 5 %, bord blanc 8 % (ou couleur du thème si choisie). */
