@@ -38,6 +38,7 @@ import java.util.Locale;
  * Organisateurs : /event preparer, /event ouvrir [message], /event fermer, /event spawn, /event construire,
  *                 /event planifier <jour> <heure> <titre | description>, /event annuler <n>, /event programme,
  *                 /cachecache lancer [chercheur] [secondes] [minutes] [blocs], /cachecache stop
+ *                 Cartes : /event carte, /event carte ajouter <nom>, /event carte choisir <nom>, /event carte supprimer <nom>
  * Console : /event organisateur <pseudo>
  */
 @Mod(Evenements.MODID)
@@ -123,6 +124,7 @@ public class Evenements {
     private static void reseau(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
         var r = event.registrar("1").optional();
         r.playToClient(Paquets.Etat.TYPE, Paquets.Etat.CODEC, (p, c) -> Recu.etat(p));
+        r.playToClient(Paquets.Cartes.TYPE, Paquets.Cartes.CODEC, (p, c) -> Recu.cartes(p));
         r.playToServer(Paquets.Action.TYPE, Paquets.Action.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer j) action(j, p.commande());
         });
@@ -136,6 +138,8 @@ public class Evenements {
         String programme = new com.google.gson.Gson().toJson(Programme.aVenir(s));
         java.util.List<String> enLigne = new java.util.ArrayList<>();
         for (ServerPlayer p : s.getPlayerList().getPlayers()) if (p != j) enLigne.add(p.getScoreboardName());
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j,
+                new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()), Etat.carteActive));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Paquets.Etat(ouvert, Etat.estOrganisateur(j), estAide(j),
                 dedans, dedans && j.isCreative(), CacheCache.enCours(), noms, enLigne, programme, ouvrirEcran));
     }
@@ -150,6 +154,19 @@ public class Evenements {
     }
 
     // ---------- Actions ----------
+
+    /** La carte choisie devient le point d'apparition de l'événement (et des parties). */
+    static void choisirCarte(MinecraftServer serveur, String nom) {
+        double[] c = Etat.CARTES.get(nom);
+        if (c == null) return;
+        Etat.carteActive = nom;
+        Etat.spawnX = c[0];
+        Etat.spawnY = c[1];
+        Etat.spawnZ = c[2];
+        Etat.spawnYaw = (float) c[3];
+        Etat.sauver(serveur);
+        for (ServerPlayer p : serveur.getPlayerList().getPlayers()) if (estAide(p) || Etat.estOrganisateur(p)) envoyerEtat(p, false);
+    }
 
     static void versApparition(MinecraftServer serveur, ServerPlayer joueur) {
         Outils.commande(serveur, String.format(Locale.ROOT, "execute in %s:arene run tp %s %.3f %.3f %.3f %.1f 0",
@@ -308,6 +325,67 @@ public class Evenements {
                     }
                     return 1;
                 }))
+                .then(Commands.literal("carte")
+                        .executes(ctx -> {
+                            if (Etat.CARTES.isEmpty()) dire(ctx, "§7Aucune carte. Va sur ta carte et fais /event carte ajouter <nom>.");
+                            for (String nom : Etat.CARTES.keySet()) {
+                                dire(ctx, (nom.equals(Etat.carteActive) ? "§a▶ " : "§7• ") + "§e" + nom);
+                            }
+                            return 1;
+                        })
+                        .then(Commands.literal("ajouter").then(Commands.argument("nom", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    ServerPlayer j = joueur(ctx);
+                                    if (j != null && !peutPreparer(j)) {
+                                        dire(ctx, "§cRéservé aux organisateurs et à leurs invités.");
+                                        return 0;
+                                    }
+                                    if (j == null || j.level().dimension() != ARENE) {
+                                        dire(ctx, "§cVa d'abord dans le monde d'événement, à l'endroit où les joueurs doivent apparaître.");
+                                        return 0;
+                                    }
+                                    String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+                                    Etat.CARTES.put(nom, new double[]{j.getX(), j.getY(), j.getZ(), j.getYRot()});
+                                    choisirCarte(ctx.getSource().getServer(), nom);
+                                    dire(ctx, "§aCarte §e" + nom + " §aenregistrée : les joueurs apparaîtront ici.");
+                                    return 1;
+                                })))
+                        .then(Commands.literal("choisir").then(Commands.argument("nom", StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Etat.CARTES.keySet(), b))
+                                .executes(ctx -> {
+                                    if (!organisateur(ctx)) return 0;
+                                    String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+                                    if (!Etat.CARTES.containsKey(nom)) {
+                                        dire(ctx, "§cCarte inconnue : " + nom + " (/event carte pour la liste).");
+                                        return 0;
+                                    }
+                                    if (CacheCache.enCours()) {
+                                        dire(ctx, "§cUne partie est en cours : arrête-la avant de changer de carte.");
+                                        return 0;
+                                    }
+                                    MinecraftServer s = ctx.getSource().getServer();
+                                    choisirCarte(s, nom);
+                                    for (ServerPlayer p : Etat.participants(s)) {
+                                        versApparition(s, p);
+                                        Outils.titre(p, "§6" + nom, "§7Nouvelle carte");
+                                    }
+                                    dire(ctx, "§aCarte §e" + nom + " §achoisie : tout le monde y a été envoyé.");
+                                    return 1;
+                                })))
+                        .then(Commands.literal("supprimer").then(Commands.argument("nom", StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Etat.CARTES.keySet(), b))
+                                .executes(ctx -> {
+                                    if (!organisateur(ctx)) return 0;
+                                    String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+                                    if (Etat.CARTES.remove(nom) == null) {
+                                        dire(ctx, "§cCarte inconnue : " + nom);
+                                        return 0;
+                                    }
+                                    if (nom.equals(Etat.carteActive)) Etat.carteActive = "";
+                                    Etat.sauver(ctx.getSource().getServer());
+                                    dire(ctx, "§7Carte §e" + nom + " §7supprimée.");
+                                    return 1;
+                                }))))
                 .then(Commands.literal("spawn").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
                     ServerPlayer j = joueur(ctx);

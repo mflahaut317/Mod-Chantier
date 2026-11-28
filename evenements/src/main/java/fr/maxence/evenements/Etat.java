@@ -34,6 +34,9 @@ final class Etat {
 
     static double spawnX = 0.5, spawnY = -60, spawnZ = 0.5;
     static float spawnYaw = 0;
+    /** Cartes du monde d'événement : nom -> {x, y, z, yaw}. La carte active donne le point d'apparition. */
+    static final java.util.LinkedHashMap<String, double[]> CARTES = new java.util.LinkedHashMap<>();
+    static String carteActive = "";
     static final Set<String> ORGANISATEURS = new LinkedHashSet<>();
 
     private static Path dossier(MinecraftServer serveur) {
@@ -61,6 +64,19 @@ final class Etat {
         spawnY = Double.parseDouble(p.getProperty("spawn_y", "-60"));
         spawnZ = Double.parseDouble(p.getProperty("spawn_z", "0.5"));
         spawnYaw = Float.parseFloat(p.getProperty("spawn_yaw", "0"));
+        CARTES.clear();
+        for (String cle : p.stringPropertyNames()) {
+            if (!cle.startsWith("carte.")) continue;
+            try {
+                String[] v = p.getProperty(cle).split(",");
+                CARTES.put(cle.substring(6), new double[]{Double.parseDouble(v[0]), Double.parseDouble(v[1]),
+                        Double.parseDouble(v[2]), Double.parseDouble(v[3])});
+            } catch (RuntimeException e) {
+                Evenements.LOGGER.warn("Carte illisible : {}", cle);
+            }
+        }
+        carteActive = p.getProperty("carte_active", "");
+        if (!CARTES.containsKey(carteActive)) carteActive = "";
         for (String n : p.getProperty("organisateurs", "").split(",")) {
             if (!n.isBlank()) ORGANISATEURS.add(n.trim().toLowerCase(Locale.ROOT));
         }
@@ -73,6 +89,8 @@ final class Etat {
         p.setProperty("spawn_z", Double.toString(spawnZ));
         p.setProperty("spawn_yaw", Float.toString(spawnYaw));
         p.setProperty("organisateurs", String.join(",", ORGANISATEURS));
+        p.setProperty("carte_active", carteActive);
+        CARTES.forEach((nom, c) -> p.setProperty("carte." + nom, c[0] + "," + c[1] + "," + c[2] + "," + c[3]));
         try {
             Files.createDirectories(dossier(serveur));
             try (var out = Files.newBufferedWriter(dossier(serveur).resolve("reglages.properties"))) {

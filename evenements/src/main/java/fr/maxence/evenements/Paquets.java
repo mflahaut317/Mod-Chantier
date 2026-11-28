@@ -41,4 +41,14 @@ public final class Paquets {
                 ByteBufCodecs.STRING_UTF8, Action::commande, Action::new);
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+
+    /** Serveur -> joueur : cartes enregistrées et carte active ("" = aucune). */
+    public record Cartes(List<String> noms, String active) implements CustomPacketPayload {
+        public static final Type<Cartes> TYPE = Paquets.type("cartes");
+        public static final StreamCodec<ByteBuf, Cartes> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Cartes::noms,
+                ByteBufCodecs.STRING_UTF8, Cartes::active,
+                Cartes::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

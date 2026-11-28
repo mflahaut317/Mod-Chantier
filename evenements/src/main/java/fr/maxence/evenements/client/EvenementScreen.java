@@ -46,6 +46,7 @@ public class EvenementScreen extends Screen {
     private int secondes = 30, minutes = 5;
     private static boolean blocs; // mode « blocs » (Prop Hunt), gardé d'une ouverture à l'autre
     private int invite = 0; // joueur choisi pour aider à préparer
+    private String nomCarte = "";
 
     private record Soiree(String date, String titre, String description) {}
 
@@ -231,7 +232,29 @@ public class EvenementScreen extends Screen {
         y += 24;
         bouton("-", x + 150, y, 20, b -> { minutes = Math.max(1, minutes - 1); rebuildWidgets(); });
         bouton("+", x + 200, y, 20, b -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
-        y += 34;
+        y += 26;
+        // Cartes : un clic passe à la carte suivante (tout le monde y est envoyé)
+        var cartes = Recu.cartes;
+        List<String> liste = cartes.noms();
+        Button carte = bouton("Carte : " + (cartes.active().isEmpty() ? "aucune" : cartes.active()), x, y, 200, b -> {
+            int i = liste.indexOf(cartes.active());
+            commande("event carte choisir " + liste.get((i + 1) % liste.size()));
+        });
+        carte.active = !liste.isEmpty() && !e.jeuEnCours() && (liste.size() > 1 || !liste.contains(cartes.active()));
+        y += 24;
+        EditBox nom = addRenderableWidget(new EditBox(font, x, y + 1, 145, 18, Component.literal("Nom de la carte")));
+        nom.setMaxLength(24);
+        nom.setHint(Component.literal("Nom de la nouvelle carte"));
+        nom.setValue(nomCarte);
+        nom.setFilter(v -> v.matches("[A-Za-z0-9_\\-]*"));
+        nom.setResponder(v -> nomCarte = v);
+        Button ici = bouton("Enregistrer ici", x + 150, y, 100, b -> {
+            if (nomCarte.isBlank()) return;
+            commande("event carte ajouter " + nomCarte);
+            nomCarte = "";
+        });
+        ici.active = e.dedans();
+        y += 30;
         Button lancer = bouton("Lancer le cache-cache", x, y, 155, b -> {
             String qui = chercheur == 0 ? "hasard" : noms.get(chercheur - 1);
             commande("cachecache lancer " + qui + " " + secondes + " " + minutes + (blocs ? " blocs" : ""));
