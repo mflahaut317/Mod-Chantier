@@ -1,0 +1,144 @@
+package fr.maxence.evenements;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Cache-cache « blocs » (Prop Hunt) : le caché devient invisible et un vrai bloc (block_display) le suit.
+ * Clic droit sur un bloc = se transformer en ce bloc. S'accroupir = se figer pile sur la grille, comme un vrai bloc.
+ * Tout se fait côté serveur : rien à installer en plus chez les joueurs.
+ */
+final class Deguisement {
+    private Deguisement() {}
+
+    static final String TAG = "cc_bloc";
+
+    private static final class Bloc {
+        Display.BlockDisplay entite;
+        BlockState etat;
+        BlockPos fige; // case où le bloc est figé (accroupi), ou null s'il suit le joueur
+    }
+
+    private static final Map<UUID, Bloc> BLOCS = new HashMap<>();
+
+    static boolean deguise(ServerPlayer j) {
+        return BLOCS.containsKey(j.getUUID());
+    }
+
+    /** Transforme le joueur : invisible + bloc qui le suit (par défaut le bloc sous ses pieds). */
+    static void ajouter(MinecraftServer serveur, ServerPlayer j) {
+        retirer(serveur, j);
+        BlockState sol = j.level().getBlockState(j.blockPosition().below());
+        Bloc b = new Bloc();
+        b.etat = sol.isAir() ? Blocks.OAK_PLANKS.defaultBlockState() : sol;
+        BLOCS.put(j.getUUID(), b);
+        Outils.commande(serveur, "effect give " + j.getScoreboardName() + " minecraft:invisibility infinite 0 true");
+        creer(serveur, j, b);
+    }
+
+    private static void creer(MinecraftServer serveur, ServerPlayer j, Bloc b) {
+        String tagJoueur = "cc_" + j.getUUID();
+        Outils.commande(serveur, String.format(java.util.Locale.ROOT,
+                "execute in %s run summon minecraft:block_display %.3f %.3f %.3f {Tags:[\"%s\",\"%s\"],teleport_duration:1,block_state:%s}",
+                j.level().dimension().identifier(), j.getX() - 0.5, j.getY(), j.getZ() - 0.5,
+                TAG, tagJoueur, NbtUtils.writeBlockState(b.etat)));
+        if (j.level() instanceof ServerLevel niveau) {
+            for (Display.BlockDisplay d : niveau.getEntities(EntityType.BLOCK_DISPLAY, e -> e.entityTags().contains(tagJoueur))) {
+                b.entite = d;
+            }
+        }
+    }
+
+    /** Clic droit sur un bloc : le caché prend son apparence. Renvoie vrai si le clic a été utilisé. */
+    static boolean choisir(MinecraftServer serveur, ServerPlayer j, BlockPos pos) {
+        Bloc b = BLOCS.get(j.getUUID());
+        if (b == null) return false;
+        BlockState etat = j.level().getBlockState(pos);
+        if (etat.isAir() || etat.equals(b.etat)) return true;
+        b.etat = etat;
+        if (b.entite != null && !b.entite.isRemoved()) {
+            Outils.commande(serveur, "data merge entity " + b.entite.getStringUUID()
+                    + " {block_state:" + NbtUtils.writeBlockState(etat) + "}");
+        }
+        j.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "§7Tu es maintenant : §e" + etat.getBlock().getName().getString()
+                        + " §8(accroupis-toi pour te figer pile sur la grille)"), true);
+        Outils.son(serveur, j, "minecraft:entity.illusioner.mirror_move");
+        return true;
+    }
+
+    /** Chaque tick : le bloc suit son joueur, ou reste figé sur sa case tant qu'il est accroupi. */
+    static void tick(MinecraftServer serveur) {
+        if (BLOCS.isEmpty()) return;
+        for (var it = BLOCS.entrySet().iterator(); it.hasNext(); ) {
+            var entree = it.next();
+            ServerPlayer j = serveur.getPlayerList().getPlayer(entree.getKey());
+            Bloc b = entree.getValue();
+            if (j == null) {
+                if (b.entite != null) b.entite.discard();
+                it.remove();
+                continue;
+            }
+            // Bloc perdu (changement de monde, déchargé…) : on le recrée
+            if (b.entite == null || b.entite.isRemoved() || b.entite.level() != j.level()) {
+                if (b.entite != null) b.entite.discard();
+                creer(serveur, j, b);
+                if (b.entite == null) continue;
+            }
+            if (j.isShiftKeyDown()) {
+                if (b.fige == null) {
+                    // Se figer : le joueur est recentré sur sa case, le bloc se cale sur la grille
+                    b.fige = j.blockPosition();
+                    j.teleportTo(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5);
+                } else if (j.distanceToSqr(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5) > 0.36) {
+                    b.fige = null; // il a bougé (accroupi) hors de sa case : le bloc le suit de nouveau
+                }
+            } else {
+                b.fige = null;
+            }
+            double x = b.fige != null ? b.fige.getX() : j.getX() - 0.5;
+            double y = b.fige != null ? b.fige.getY() : j.getY();
+            double z = b.fige != null ? b.fige.getZ() : j.getZ() - 0.5;
+            if (b.entite.getX() != x || b.entite.getY() != y || b.entite.getZ() != z) b.entite.setPos(x, y, z);
+        }
+    }
+
+    /** Dernière minute : les blocs déguisés brillent aussi. */
+    static void briller(MinecraftServer serveur) {
+        for (Bloc b : BLOCS.values()) {
+            if (b.entite != null && !b.entite.isRemoved()) {
+                Outils.commande(serveur, "data merge entity " + b.entite.getStringUUID() + " {Glowing:1b}");
+            }
+        }
+    }
+
+    /** Le joueur redevient lui-même (trouvé, parti, fin de partie). */
+    static void retirer(MinecraftServer serveur, ServerPlayer j) {
+        Bloc b = BLOCS.remove(j.getUUID());
+        if (b == null) return;
+        if (b.entite != null) b.entite.discard();
+        Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
+    }
+
+    /** Fin de partie : tout le monde redevient visible, plus aucun bloc qui traîne (même après un redémarrage). */
+    static void toutRetirer(MinecraftServer serveur) {
+        for (UUID id : BLOCS.keySet()) {
+            ServerPlayer j = serveur.getPlayerList().getPlayer(id);
+            if (j != null) Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
+        }
+        for (Bloc b : BLOCS.values()) if (b.entite != null) b.entite.discard();
+        BLOCS.clear();
+        Outils.commande(serveur, "kill @e[type=minecraft:block_display,tag=" + TAG + "]");
+    }
+}

@@ -28,13 +28,19 @@ final class CacheCache {
     private static int ticksRestants;
     private static int dureeCherche;
     private static boolean brillent;
+    private static boolean blocs; // mode « blocs » : les cachés se déguisent en blocs (Prop Hunt)
 
     static boolean enCours() {
         return phase != Phase.AUCUNE;
     }
 
+    /** Clic droit sur un bloc pendant une partie « blocs » : le caché prend son apparence. */
+    static boolean choisirBloc(MinecraftServer serveur, ServerPlayer j, net.minecraft.core.BlockPos pos) {
+        return blocs && enCours() && CACHES.contains(j.getUUID()) && Deguisement.choisir(serveur, j, pos);
+    }
+
     /** Lance une partie avec tous les joueurs présents dans le monde d'événement. Renvoie un message d'erreur, ou null. */
-    static String lancer(MinecraftServer serveur, String nomChercheur, int secondesCache, int minutes) {
+    static String lancer(MinecraftServer serveur, String nomChercheur, int secondesCache, int minutes, boolean modeBlocs) {
         if (enCours()) return "Une partie est déjà en cours (/cachecache stop pour l'arrêter).";
         List<ServerPlayer> joueurs = Etat.participants(serveur);
         if (joueurs.size() < 2) return "Il faut au moins 2 joueurs dans le monde d'événement.";
@@ -53,7 +59,9 @@ final class CacheCache {
         dureeCherche = minutes * 60 * 20;
         ticksRestants = secondesCache * 20;
         brillent = false;
+        blocs = modeBlocs;
         phase = Phase.CACHE;
+        Deguisement.toutRetirer(serveur);
 
         // Tout le monde au point de départ, pseudos cachés (sinon on les voit à travers les murs)
         Outils.commande(serveur, "team remove " + EQUIPE);
@@ -77,16 +85,29 @@ final class CacheCache {
 
         for (ServerPlayer j : joueurs) {
             if (j == chercheur) Outils.titre(j, "§cTu cherches !", "§7Compte jusqu'à " + secondesCache + "…");
+            else if (blocs) Outils.titre(j, "§aDeviens un bloc !", "§7Clic droit sur un bloc pour le copier");
             else Outils.titre(j, "§aCache-toi !", "§7" + nom + " arrive dans " + secondesCache + " s");
             Outils.son(serveur, j, "minecraft:block.note_block.pling");
         }
-        Outils.message(joueurs, "§6§l[Cache-cache] §r§e" + nom + " §7cherche. §7" + CACHES.size()
-                + " cachés, " + minutes + " min de recherche. Un coup de poing sur un caché = trouvé !");
+        if (blocs) {
+            for (UUID id : CACHES) {
+                ServerPlayer j = serveur.getPlayerList().getPlayer(id);
+                if (j != null) Deguisement.ajouter(serveur, j);
+            }
+            Outils.message(joueurs, "§6§l[Cache-cache blocs] §r§e" + nom + " §7cherche. §7" + CACHES.size()
+                    + " cachés déguisés en blocs, " + minutes + " min de recherche.");
+            Outils.message(joueurs, "§7Cachés : §eclic droit §7sur un bloc pour en prendre l'apparence, §eaccroupis-toi §7pour te figer sur la grille."
+                    + " Chercheurs : §etapez §7les blocs suspects !");
+        } else {
+            Outils.message(joueurs, "§6§l[Cache-cache] §r§e" + nom + " §7cherche. §7" + CACHES.size()
+                    + " cachés, " + minutes + " min de recherche. Un coup de poing sur un caché = trouvé !");
+        }
         return null;
     }
 
     static void tick(MinecraftServer serveur) {
         if (!enCours()) return;
+        if (blocs) Deguisement.tick(serveur);
         ticksRestants--;
         if (ticksRestants % 20 == 0) majBarre(serveur);
         if (ticksRestants > 0) return;
@@ -119,6 +140,7 @@ final class CacheCache {
                 ServerPlayer j = serveur.getPlayerList().getPlayer(id);
                 if (j != null) Outils.commande(serveur, "effect give " + j.getScoreboardName() + " minecraft:glowing 70 0 true");
             }
+            if (blocs) Deguisement.briller(serveur);
             List<ServerPlayer> joueurs = Etat.participants(serveur);
             Outils.titre(joueurs, "§eDernière minute !", "§7Les cachés brillent maintenant");
         }
@@ -138,6 +160,7 @@ final class CacheCache {
         if (phase != Phase.CHERCHE) return enCours();
         if (!CHERCHEURS.contains(attaquant.getUUID()) || !CACHES.remove(cible.getUUID())) return true;
         CHERCHEURS.add(cible.getUUID());
+        Deguisement.retirer(serveur, cible);
         Outils.commande(serveur, "effect clear " + cible.getScoreboardName() + " minecraft:glowing");
         List<ServerPlayer> joueurs = Etat.participants(serveur);
         Outils.message(joueurs, "§6§l[Cache-cache] §r§e" + cible.getScoreboardName() + " §7a été trouvé par §e"
@@ -154,6 +177,7 @@ final class CacheCache {
         if (!enCours()) return;
         CACHES.remove(joueur.getUUID());
         CHERCHEURS.remove(joueur.getUUID());
+        Deguisement.retirer(serveur, joueur);
         Outils.commande(serveur, "team leave " + joueur.getScoreboardName());
         Outils.commande(serveur, "bossbar set " + BARRE + " players @a[tag=" + Evenements.TAG + "]");
         if (CHERCHEURS.isEmpty() || CACHES.isEmpty()) terminer(serveur, CACHES.isEmpty());
@@ -182,6 +206,8 @@ final class CacheCache {
     /** Arrête net (sans annonce de gagnant). */
     static void arreter(MinecraftServer serveur) {
         phase = Phase.AUCUNE;
+        blocs = false;
+        Deguisement.toutRetirer(serveur);
         CHERCHEURS.clear();
         CACHES.clear();
         Outils.commande(serveur, "bossbar remove " + BARRE);

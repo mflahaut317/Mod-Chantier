@@ -37,7 +37,7 @@ import java.util.Locale;
  * Joueurs : /event rejoindre, /event quitter
  * Organisateurs : /event preparer, /event ouvrir [message], /event fermer, /event spawn, /event construire,
  *                 /event planifier <jour> <heure> <titre | description>, /event annuler <n>, /event programme,
- *                 /cachecache lancer [chercheur] [secondes] [minutes], /cachecache stop
+ *                 /cachecache lancer [chercheur] [secondes] [minutes] [blocs], /cachecache stop
  * Console : /event organisateur <pseudo>
  */
 @Mod(Evenements.MODID)
@@ -78,6 +78,13 @@ public class Evenements {
             if (e.getEntity() instanceof ServerPlayer attaquant && e.getTarget() instanceof ServerPlayer cible
                     && attaquant.level().dimension() == ARENE) {
                 CacheCache.touche(attaquant.level().getServer(), attaquant, cible);
+                e.setCanceled(true);
+            }
+        });
+        // Cache-cache « blocs » : clic droit sur un bloc = se déguiser en ce bloc (sans poser ni ouvrir quoi que ce soit)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
+            if (e.getEntity() instanceof ServerPlayer j && j.level().dimension() == ARENE
+                    && CacheCache.choisirBloc(j.level().getServer(), j, e.getPos())) {
                 e.setCanceled(true);
             }
         });
@@ -364,14 +371,19 @@ public class Evenements {
 
         d.register(Commands.literal("cachecache")
                 .then(Commands.literal("lancer")
-                        .executes(ctx -> lancer(ctx, null, 30, 5))
+                        .executes(ctx -> lancer(ctx, null, 30, 5, false))
                         .then(Commands.argument("chercheur", StringArgumentType.word())
-                                .executes(ctx -> lancer(ctx, StringArgumentType.getString(ctx, "chercheur"), 30, 5))
+                                .executes(ctx -> lancer(ctx, StringArgumentType.getString(ctx, "chercheur"), 30, 5, false))
                                 .then(Commands.argument("secondes", IntegerArgumentType.integer(5, 300))
                                         .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 60))
                                                 .executes(ctx -> lancer(ctx, StringArgumentType.getString(ctx, "chercheur"),
                                                         IntegerArgumentType.getInteger(ctx, "secondes"),
-                                                        IntegerArgumentType.getInteger(ctx, "minutes")))))))
+                                                        IntegerArgumentType.getInteger(ctx, "minutes"), false))
+                                                // « blocs » : les cachés se déguisent en blocs (Prop Hunt)
+                                                .then(Commands.literal("blocs")
+                                                        .executes(ctx -> lancer(ctx, StringArgumentType.getString(ctx, "chercheur"),
+                                                                IntegerArgumentType.getInteger(ctx, "secondes"),
+                                                                IntegerArgumentType.getInteger(ctx, "minutes"), true)))))))
                 .then(Commands.literal("stop").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
                     CacheCache.terminer(ctx.getSource().getServer(), false);
@@ -423,10 +435,10 @@ public class Evenements {
         return 1;
     }
 
-    private static int lancer(CommandContext<CommandSourceStack> ctx, String chercheur, int secondes, int minutes) {
+    private static int lancer(CommandContext<CommandSourceStack> ctx, String chercheur, int secondes, int minutes, boolean blocs) {
         if (!organisateur(ctx)) return 0;
         if ("hasard".equalsIgnoreCase(chercheur)) chercheur = null; // depuis l'écran : chercheur au hasard
-        String erreur = CacheCache.lancer(ctx.getSource().getServer(), chercheur, secondes, minutes);
+        String erreur = CacheCache.lancer(ctx.getSource().getServer(), chercheur, secondes, minutes, blocs);
         if (erreur != null) {
             dire(ctx, "§c" + erreur);
             return 0;

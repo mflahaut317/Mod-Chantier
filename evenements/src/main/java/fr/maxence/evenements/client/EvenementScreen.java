@@ -44,6 +44,7 @@ public class EvenementScreen extends Screen {
     // Cache-cache
     private int chercheur = 0; // 0 = au hasard, sinon index dans les participants + 1
     private int secondes = 30, minutes = 5;
+    private static boolean blocs; // mode « blocs » (Prop Hunt), gardé d'une ouverture à l'autre
     private int invite = 0; // joueur choisi pour aider à préparer
 
     private record Soiree(String date, String titre, String description) {}
@@ -223,6 +224,7 @@ public class EvenementScreen extends Screen {
         if (chercheur > noms.size()) chercheur = 0;
         bouton("Chercheur : " + (chercheur == 0 ? "au hasard" : noms.get(chercheur - 1)), x, y, 200,
                 b -> { chercheur = (chercheur + 1) % (noms.size() + 1); rebuildWidgets(); });
+        bouton("Mode : " + (blocs ? "Blocs" : "Classique"), x + 210, y, 110, b -> { blocs = !blocs; rebuildWidgets(); });
         y += 26;
         bouton("-", x + 150, y, 20, b -> { secondes = Math.max(5, secondes - 5); rebuildWidgets(); });
         bouton("+", x + 200, y, 20, b -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
@@ -232,7 +234,7 @@ public class EvenementScreen extends Screen {
         y += 34;
         Button lancer = bouton("Lancer le cache-cache", x, y, 155, b -> {
             String qui = chercheur == 0 ? "hasard" : noms.get(chercheur - 1);
-            commande("cachecache lancer " + qui + " " + secondes + " " + minutes);
+            commande("cachecache lancer " + qui + " " + secondes + " " + minutes + (blocs ? " blocs" : ""));
         });
         lancer.active = !e.jeuEnCours() && noms.size() >= 2;
         Button stop = bouton("Arrêter la partie", x + 165, y, 155, b -> commande("cachecache stop"));
