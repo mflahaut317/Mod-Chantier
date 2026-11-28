@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import fr.maxence.pixelpotes.ui.Bouton;
+import fr.maxence.pixelpotes.ui.Kit;
+import fr.maxence.pixelpotes.ui.Theme;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -26,7 +28,10 @@ import net.minecraft.network.chat.Component;
  */
 public class EvenementScreen extends Screen {
     private static final int L = 340, H = 230;
-    private static final int OR = 0xFFF2C94C, VERT = 0xFF5BD16B, ROUGE = 0xFFFF6B6B, GRIS = 0xFFAAAAAA, BLANC = 0xFFFFFFFF;
+    private static final int VERT = 0xFF5BD16B, ROUGE = 0xFFFF6B6B;
+    // Couleurs du thème (kit Pixel Potes) : assets/evenements/themes/*.json, modifiables par pack de ressources
+    private Theme theme = Theme.DEFAUT;
+    private int OR, GRIS, BLANC;
     private static final DateTimeFormatter LISIBLE = DateTimeFormatter.ofPattern("EEEE d MMMM 'à' HH'h'mm", Locale.FRENCH);
 
     private enum Onglet { ACCUEIL, PROGRAMME, NOUVEAU, JEUX }
@@ -75,8 +80,18 @@ public class EvenementScreen extends Screen {
         EvenementsClient.envoyer(c);
     }
 
-    private Button bouton(String texte, int x, int y, int l, Button.OnPress action) {
-        return addRenderableWidget(Button.builder(Component.literal(texte), action).bounds(x, y, l, 20).build());
+    private Bouton bouton(String texte, int x, int y, int l, java.util.function.Consumer<Bouton> action) {
+        return bouton(texte, x, y, l, Bouton.Genre.CHOIX, action);
+    }
+
+    private Bouton principal(String texte, int x, int y, int l, java.util.function.Consumer<Bouton> action) {
+        return bouton(texte, x, y, l, Bouton.Genre.PRINCIPAL, action);
+    }
+
+    private Bouton bouton(String texte, int x, int y, int l, Bouton.Genre genre, java.util.function.Consumer<Bouton> action) {
+        Bouton[] b = new Bouton[1];
+        b[0] = addRenderableWidget(new Bouton(x, y, l, 20, texte, genre, theme, () -> action.accept(b[0])));
+        return b[0];
     }
 
     private void aller(Onglet o) {
@@ -89,16 +104,18 @@ public class EvenementScreen extends Screen {
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
         versionVue = Recu.version;
+        theme = Theme.charger(fr.maxence.evenements.Evenements.MODID, onglet == Onglet.JEUX ? "cachecache" : "evenements");
+        OR = theme.accent();
+        GRIS = theme.doux();
+        BLANC = theme.texte();
         // Onglets
         int n = organisateur() ? 3 : 2;
         int lo = (L - 10) / n;
-        Button a = bouton("Accueil", x0 + 5, y0 + 5, lo - 4, b -> aller(Onglet.ACCUEIL));
-        Button p = bouton("Programme", x0 + 5 + lo, y0 + 5, lo - 4, b -> aller(Onglet.PROGRAMME));
-        a.active = onglet != Onglet.ACCUEIL;
-        p.active = onglet != Onglet.PROGRAMME && onglet != Onglet.NOUVEAU;
+        bouton("Accueil", x0 + 5, y0 + 5, lo - 4, Bouton.Genre.ONGLET, b -> aller(Onglet.ACCUEIL)).choisi(onglet == Onglet.ACCUEIL);
+        bouton("Programme", x0 + 5 + lo, y0 + 5, lo - 4, Bouton.Genre.ONGLET, b -> aller(Onglet.PROGRAMME))
+                .choisi(onglet == Onglet.PROGRAMME || onglet == Onglet.NOUVEAU);
         if (organisateur()) {
-            Button j = bouton("Jeux", x0 + 5 + 2 * lo, y0 + 5, lo - 4, b -> aller(Onglet.JEUX));
-            j.active = onglet != Onglet.JEUX;
+            bouton("Jeux", x0 + 5 + 2 * lo, y0 + 5, lo - 4, Bouton.Genre.ONGLET, b -> aller(Onglet.JEUX)).choisi(onglet == Onglet.JEUX);
         }
         if (etat() == null) return;
         switch (onglet) {
@@ -116,11 +133,11 @@ public class EvenementScreen extends Screen {
         int y = y0 + 70;
         if (e.dedans()) bouton("Revenir en survie", x0 + 10, y, 155, b -> commande("event quitter"));
         else {
-            Button r = bouton("Rejoindre l'événement", x0 + 10, y, 155, b -> commande("event rejoindre"));
+            Bouton r = principal("Rejoindre l'événement", x0 + 10, y, 155, b -> commande("event rejoindre"));
             r.active = e.ouvert() || e.organisateur() || e.aide();
         }
         if (e.aide() && !e.organisateur()) {
-            Button c = bouton(e.construction() ? "Arrêter de construire" : "Mode construction", x0 + 175, y, 155,
+            Bouton c = bouton(e.construction() ? "Arrêter de construire" : "Mode construction", x0 + 175, y, 155,
                     b -> commande("event construire"));
             c.active = e.dedans();
             return;
@@ -130,19 +147,19 @@ public class EvenementScreen extends Screen {
         y += 26;
         if (e.ouvert()) bouton("Fermer l'événement", x0 + 10, y, 155, b -> commande("event fermer"));
         else bouton("Ouvrir à tout le monde", x0 + 10, y, 155, b -> commande("event ouvrir"));
-        Button c = bouton(e.construction() ? "Arrêter de construire" : "Mode construction", x0 + 175, y, 155,
+        Bouton c = bouton(e.construction() ? "Arrêter de construire" : "Mode construction", x0 + 175, y, 155,
                 b -> commande("event construire"));
         c.active = e.dedans();
         y += 26;
-        Button s = bouton("Placer l'arrivée ici", x0 + 10, y, 155, b -> commande("event spawn"));
+        Bouton s = bouton("Placer l'arrivée ici", x0 + 10, y, 155, b -> commande("event spawn"));
         s.active = e.dedans();
         // Inviter un joueur connecté à préparer avec toi
         List<String> enLigne = e.enLigne();
         if (invite >= enLigne.size()) invite = 0;
-        Button choix = bouton(enLigne.isEmpty() ? "Personne d'autre en ligne" : "Aide : " + enLigne.get(invite) + " ▸",
+        Bouton choix = bouton(enLigne.isEmpty() ? "Personne d'autre en ligne" : "Aide : " + enLigne.get(invite) + " ▸",
                 x0 + 175, y, 105, b -> { invite = (invite + 1) % Math.max(1, enLigne.size()); rebuildWidgets(); });
         choix.active = enLigne.size() > 1;
-        Button inv = bouton("Inviter", x0 + 284, y, 46, b -> commande("event inviter " + enLigne.get(invite)));
+        Bouton inv = bouton("Inviter", x0 + 284, y, 46, b -> commande("event inviter " + enLigne.get(invite)));
         inv.active = !enLigne.isEmpty();
     }
 
@@ -155,7 +172,7 @@ public class EvenementScreen extends Screen {
                 final int numero = i + 1;
                 bouton("Retirer", x0 + L - 70, y0 + 40 + i * 38, 60, b -> commande("event annuler " + numero));
             }
-            bouton("+ Nouvel événement", x0 + (L - 160) / 2, y0 + H - 28, 160, b -> {
+            principal("+ Nouvel événement", x0 + (L - 160) / 2, y0 + H - 28, 160, b -> {
                 jour = LocalDate.now();
                 mois = YearMonth.now();
                 aller(Onglet.NOUVEAU);
@@ -168,7 +185,7 @@ public class EvenementScreen extends Screen {
     private void initNouveau() {
         int cx = x0 + 10, cy = y0 + 32;
         // Calendrier : mois précédent / suivant, puis les jours
-        Button prec = bouton("<", cx, cy, 20, b -> { mois = mois.minusMonths(1); rebuildWidgets(); });
+        Bouton prec = bouton("<", cx, cy, 20, b -> { mois = mois.minusMonths(1); rebuildWidgets(); });
         prec.active = mois.isAfter(YearMonth.now());
         bouton(">", cx + 140, cy, 20, b -> { mois = mois.plusMonths(1); rebuildWidgets(); });
         int decalage = mois.atDay(1).getDayOfWeek().getValue() - 1;
@@ -176,11 +193,12 @@ public class EvenementScreen extends Screen {
             LocalDate date = mois.atDay(d);
             int case_ = decalage + d - 1;
             int bx = cx + (case_ % 7) * 23, by = cy + 36 + (case_ / 7) * 17;
-            Button jb = addRenderableWidget(Button.builder(Component.literal(String.valueOf(d)), b -> {
+            Bouton jb = addRenderableWidget(new Bouton(bx, by, 22, 16, String.valueOf(d),
+                    date.equals(jour) ? Bouton.Genre.PRINCIPAL : Bouton.Genre.CHOIX, theme, () -> {
                 jour = date;
                 rebuildWidgets();
-            }).bounds(bx, by, 22, 16).build());
-            jb.active = !date.isBefore(LocalDate.now()) && !date.equals(jour);
+            }));
+            jb.active = !date.isBefore(LocalDate.now());
         }
         // Heure
         int hx = x0 + 185, hy = y0 + 44;
@@ -199,7 +217,7 @@ public class EvenementScreen extends Screen {
         ds.setHint(Component.literal("Venez nombreux !"));
         ds.setValue(description);
         ds.setResponder(v -> description = v);
-        Button pub = bouton("Publier", hx, y0 + H - 28, 70, b -> publier());
+        Bouton pub = principal("Publier", hx, y0 + H - 28, 70, b -> publier());
         pub.active = true;
         bouton("Annuler", hx + 75, y0 + H - 28, 70, b -> aller(Onglet.PROGRAMME));
     }
@@ -236,7 +254,7 @@ public class EvenementScreen extends Screen {
         // Cartes : un clic passe à la carte suivante (tout le monde y est envoyé)
         var cartes = Recu.cartes;
         List<String> liste = cartes.noms();
-        Button carte = bouton("Carte : " + (cartes.active().isEmpty() ? "aucune" : cartes.active()), x, y, 200, b -> {
+        Bouton carte = bouton("Carte : " + (cartes.active().isEmpty() ? "aucune" : cartes.active()), x, y, 200, b -> {
             int i = liste.indexOf(cartes.active());
             commande("event carte choisir " + liste.get((i + 1) % liste.size()));
         });
@@ -247,7 +265,7 @@ public class EvenementScreen extends Screen {
         nom.setHint(Component.literal("Nom de la nouvelle carte"));
         nom.setValue(nomCarte);
         nom.setResponder(v -> nomCarte = v);
-        Button ici = bouton("Enregistrer ici", x + 150, y, 100, b -> {
+        Bouton ici = bouton("Enregistrer ici", x + 150, y, 100, b -> {
             // Un seul mot : lettres, chiffres, _ et -
             String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
             if (n.isEmpty()) return;
@@ -256,12 +274,12 @@ public class EvenementScreen extends Screen {
         });
         ici.active = e.dedans();
         y += 30;
-        Button lancer = bouton("Lancer le cache-cache", x, y, 155, b -> {
+        Bouton lancer = principal("Lancer le cache-cache", x, y, 155, b -> {
             String qui = chercheur == 0 ? "hasard" : noms.get(chercheur - 1);
             commande("cachecache lancer " + qui + " " + secondes + " " + minutes + (blocs ? " blocs" : ""));
         });
         lancer.active = !e.jeuEnCours() && noms.size() >= 2;
-        Button stop = bouton("Arrêter la partie", x + 165, y, 155, b -> commande("cachecache stop"));
+        Bouton stop = bouton("Arrêter la partie", x + 165, y, 155, b -> commande("cachecache stop"));
         stop.active = e.jeuEnCours();
     }
 
@@ -276,12 +294,11 @@ public class EvenementScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(x0, y0, x0 + L, y0 + H, 0xE0101418);
-        g.fill(x0, y0, x0 + L, y0 + 1, VERT);
+        Kit.panneau(g, x0, y0, L, H, theme);
         super.extractRenderState(g, mouseX, mouseY, delta);
         var e = etat();
         if (e == null) {
-            g.text(font, "Chargement…", x0 + 10, y0 + 40, GRIS);
+            Kit.ligne(g, "Chargement…", x0 + 10, y0 + 40, GRIS);
             return;
         }
         switch (onglet) {
@@ -293,67 +310,58 @@ public class EvenementScreen extends Screen {
     }
 
     private void dessinerAccueil(GuiGraphicsExtractor g, Paquets.Etat e) {
-        g.text(font, e.ouvert() ? "L'événement est OUVERT" : "Pas d'événement ouvert pour le moment",
+        Kit.ligne(g, e.ouvert() ? "L'événement est OUVERT" : "Pas d'événement ouvert pour le moment",
                 x0 + 10, y0 + 36, e.ouvert() ? VERT : GRIS);
-        g.text(font, (e.dedans() ? "Tu es dans le monde d'événement" + (e.construction() ? " (construction)" : "")
+        Kit.ligne(g, (e.dedans() ? "Tu es dans le monde d'événement" + (e.construction() ? " (construction)" : "")
                 : "Tu es en survie") + (e.aide() && !e.organisateur() ? " — invité à préparer" : ""), x0 + 10, y0 + 50, BLANC);
         int y = y0 + (e.organisateur() ? 152 : 100);
-        g.text(font, "Participants (" + e.participants().size() + ") :", x0 + 10, y, OR);
-        g.text(font, e.participants().isEmpty() ? "personne" : String.join(", ", e.participants()), x0 + 10, y + 12, GRIS);
+        Kit.ligne(g, "Participants (" + e.participants().size() + ") :", x0 + 10, y, OR);
+        Kit.ligne(g, e.participants().isEmpty() ? "personne" : String.join(", ", e.participants()), x0 + 10, y + 12, GRIS);
         List<Soiree> p = programme();
         if (!p.isEmpty()) {
-            g.text(font, "Prochain : " + p.get(0).titre() + " — " + lisible(p.get(0).date()), x0 + 10, y0 + H - 16, OR);
+            Kit.ligne(g, "Prochain : " + p.get(0).titre() + " — " + lisible(p.get(0).date()), x0 + 10, y0 + H - 16, OR);
         }
     }
 
     private void dessinerProgramme(GuiGraphicsExtractor g) {
         List<Soiree> liste = programme();
-        if (liste.isEmpty()) g.text(font, "Aucun événement prévu.", x0 + 10, y0 + 40, GRIS);
+        if (liste.isEmpty()) Kit.ligne(g, "Aucun événement prévu.", x0 + 10, y0 + 40, GRIS);
         for (int i = 0; i < Math.min(liste.size(), 4); i++) {
             Soiree s = liste.get(i);
             int y = y0 + 38 + i * 38;
-            g.text(font, s.titre(), x0 + 10, y, OR);
-            g.text(font, lisible(s.date()), x0 + 10, y + 11, BLANC);
-            if (!s.description().isBlank()) g.text(font, font.plainSubstrByWidth(s.description(), L - 90), x0 + 10, y + 22, GRIS);
+            Kit.ligne(g, s.titre(), x0 + 10, y, OR);
+            Kit.ligne(g, lisible(s.date()), x0 + 10, y + 11, BLANC);
+            if (!s.description().isBlank()) Kit.ligne(g, font.plainSubstrByWidth(s.description(), L - 90), x0 + 10, y + 22, GRIS);
         }
-        if (!organisateur()) g.text(font, "Les organisateurs programment les soirées.", x0 + 10, y0 + H - 16, GRIS);
+        if (!organisateur()) Kit.ligne(g, "Les organisateurs programment les soirées.", x0 + 10, y0 + H - 16, GRIS);
     }
 
     private void dessinerNouveau(GuiGraphicsExtractor g) {
         int cx = x0 + 10, cy = y0 + 32;
         String nomMois = mois.getMonth().getDisplayName(TextStyle.FULL, Locale.FRENCH) + " " + mois.getYear();
-        g.text(font, nomMois, cx + 80 - font.width(nomMois) / 2, cy + 6, BLANC);
+        Kit.ligne(g, nomMois, cx + 80 - Kit.largeur(Kit.texte(nomMois)) / 2, cy + 6, BLANC);
         String[] j = {"L", "M", "M", "J", "V", "S", "D"};
-        for (int i = 0; i < 7; i++) g.text(font, j[i], cx + i * 23 + 8, cy + 24, GRIS);
-        // Le jour choisi est encadré en vert
-        if (YearMonth.from(jour).equals(mois)) {
-            int c = mois.atDay(1).getDayOfWeek().getValue() - 1 + jour.getDayOfMonth() - 1;
-            int bx = cx + (c % 7) * 23, by = cy + 36 + (c / 7) * 17;
-            g.fill(bx - 2, by - 2, bx + 24, by - 1, VERT);
-            g.fill(bx - 2, by + 16, bx + 24, by + 17, VERT);
-            g.fill(bx - 2, by - 2, bx - 1, by + 17, VERT);
-            g.fill(bx + 23, by - 2, bx + 24, by + 17, VERT);
-        }
+        for (int i = 0; i < 7; i++) Kit.ligne(g, j[i], cx + i * 23 + 8, cy + 24, GRIS);
         int hx = x0 + 185, hy = y0 + 44;
-        g.text(font, "Heure", hx, hy - 12, OR);
-        g.text(font, String.format(Locale.ROOT, "%02d", heure), hx + 33, hy + 6, BLANC);
-        g.text(font, ":", hx + 78, hy + 6, BLANC);
-        g.text(font, String.format(Locale.ROOT, "%02d", minute), hx + 108, hy + 6, BLANC);
-        g.text(font, "Titre", hx, hy + 28, OR);
-        g.text(font, "Description", hx, hy + 68, OR);
-        g.text(font, jour.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH))
+        Kit.ligne(g, "Heure", hx, hy - 12, OR);
+        Kit.ligne(g, String.format(Locale.ROOT, "%02d", heure), hx + 33, hy + 6, BLANC);
+        Kit.ligne(g, ":", hx + 78, hy + 6, BLANC);
+        Kit.ligne(g, String.format(Locale.ROOT, "%02d", minute), hx + 108, hy + 6, BLANC);
+        Kit.ligne(g, "Titre", hx, hy + 28, OR);
+        Kit.ligne(g, "Description", hx, hy + 68, OR);
+        Kit.ligne(g, jour.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH))
                 + String.format(Locale.ROOT, " à %02dh%02d", heure, minute), hx, hy + 104, VERT);
     }
 
     private void dessinerJeux(GuiGraphicsExtractor g, Paquets.Etat e) {
         int x = x0 + 10, y = y0 + 36;
-        g.text(font, "Cache-cache" + (e.jeuEnCours() ? " — partie en cours" : ""), x, y, e.jeuEnCours() ? ROUGE : OR);
-        g.text(font, "Joueurs dans le monde d'événement : " + e.participants().size(), x, y + 10, GRIS);
-        g.text(font, "Temps pour se cacher", x, y + 54, BLANC);
-        g.text(font, secondes + " s", x + 176, y + 54, BLANC);
-        g.text(font, "Durée de la recherche", x, y + 78, BLANC);
-        g.text(font, minutes + " min", x + 173, y + 78, BLANC);
-        if (e.participants().size() < 2) g.text(font, "Il faut au moins 2 joueurs dans le monde d'événement.", x, y0 + H - 16, GRIS);
+        Kit.ligne(g, "Cache-cache" + (e.jeuEnCours() ? " — partie en cours" : ""), x, y, e.jeuEnCours() ? ROUGE : OR);
+        Kit.ligne(g, "Joueurs dans le monde d'événement : " + e.participants().size(), x, y + 10, GRIS);
+        Kit.ligne(g, "Temps pour se cacher", x, y + 54, BLANC);
+        Kit.ligne(g, secondes + " s", x + 176, y + 54, BLANC);
+        Kit.ligne(g, "Durée de la recherche", x, y + 78, BLANC);
+        Kit.ligne(g, minutes + " min", x + 173, y + 78, BLANC);
+        if (e.participants().size() < 2) Kit.ligne(g, "Il faut au moins 2 joueurs dans le monde d'événement.", x, y0 + H - 16, GRIS);
     }
 
     private static String lisible(String iso) {

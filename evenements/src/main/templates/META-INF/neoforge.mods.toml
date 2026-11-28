@@ -22,3 +22,11 @@ Soirées événements entre potes : monde d'événement séparé, inventaires sa
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Kit d'interface (écran Événement) : seulement chez les joueurs
+[[dependencies.${mod_id}]]
+    modId="pixelpotes"
+    type="required"
+    versionRange="[1.5.0,)"
+    ordering="AFTER"
+    side="CLIENT"
