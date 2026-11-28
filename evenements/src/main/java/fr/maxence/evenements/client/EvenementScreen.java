@@ -125,6 +125,32 @@ public class EvenementScreen extends Screen {
         return e;
     }
 
+    /**
+     * Valeur de compteur qu'on peut aussi taper au clavier (clic dessus, puis chiffres).
+     * x..x+l = l'espace entre les boutons « − » et « + » ; la valeur est bornée entre min et max.
+     */
+    private EditBox nombre(int x, int y, int l, int h, int valeur, int px, String suffixe, int min, int max,
+                           java.util.function.IntConsumer rappel) {
+        int yt = y + (h - Kit.hauteur(px) + 1) / 2 - Kit.decalage(px);
+        EditBox e = addRenderableWidget(new EditBox(font, x0 + x, y0 + yt, l, 9, Component.literal(suffixe)));
+        e.setBordered(false);
+        e.setCentered(true);
+        e.setTextColorUneditable(theme.doux());
+        e.setMaxLength(3);
+        e.setTextColor(theme.texte());
+        e.setTextShadow(false);
+        e.addFormatter((s, curseur) -> net.minecraft.util.FormattedCharSequence.forward(s + suffixe,
+                net.minecraft.network.chat.Style.EMPTY.withFont(Kit.police(px, true))));
+        e.setValue(String.valueOf(valeur));
+        e.setResponder(v -> {
+            String chiffres = v.replaceAll("[^0-9]", "");
+            if (!chiffres.equals(v)) { e.setValue(chiffres); return; }
+            if (chiffres.isEmpty()) return;
+            rappel.accept(Math.max(min, Math.min(max, Integer.parseInt(chiffres))));
+        });
+        return e;
+    }
+
     private void aller(Onglet o) {
         onglet = o;
         rebuildWidgets();
@@ -233,6 +259,8 @@ public class EvenementScreen extends Screen {
         petit("+", 64, 216, () -> { heure = (heure + 1) % 24; rebuildWidgets(); });
         petit("−", 97, 216, () -> { minute = (minute + 55) % 60; rebuildWidgets(); });
         petit("+", 131, 216, () -> { minute = (minute + 5) % 60; rebuildWidgets(); });
+        nombre(42, 216, 21, 11, heure, 18, "", 0, 23, v -> heure = v).setValue(String.format(Locale.ROOT, "%02d", heure));
+        nombre(109, 216, 21, 11, minute, 18, "", 0, 59, v -> minute = v).setValue(String.format(Locale.ROOT, "%02d", minute));
         // Titre et description
         champ(170, 51, 90, 18, titre, "Soirée cache-cache", 60, v -> titre = v);
         champ(265, 51, 134, 18, description, "Venez nombreux !", 200, v -> description = v);
@@ -256,6 +284,8 @@ public class EvenementScreen extends Screen {
         petit("+", 327, 127, () -> { secondesPrevues = Math.min(300, secondesPrevues + 5); rebuildWidgets(); }).actif(jeu);
         petit("−", 344, 127, () -> { minutesPrevues = Math.max(1, minutesPrevues - 1); rebuildWidgets(); }).actif(jeu);
         petit("+", 384, 127, () -> { minutesPrevues = Math.min(60, minutesPrevues + 1); rebuildWidgets(); }).actif(jeu);
+        nombre(305, 127, 21, 11, secondesPrevues, 11, " s", 5, 300, v -> secondesPrevues = v).setEditable(jeu);
+        nombre(356, 127, 27, 11, minutesPrevues, 11, " min", 1, 60, v -> minutesPrevues = v).setEditable(jeu);
         // Publier / Annuler
         bouton(Bouton.Genre.PRINCIPAL, "Publier", 170, 217, 174, 23, b -> publier());
         bouton(Bouton.Genre.SECONDAIRE, "Annuler", 349, 217, 50, 23, b -> aller(Onglet.PROGRAMME));
@@ -328,6 +358,8 @@ public class EvenementScreen extends Screen {
         petit("+", xt + 42, 98, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
         petit("−", xt + 64, 98, () -> { minutes = Math.max(1, minutes - 1); rebuildWidgets(); });
         petit("+", xt + 106, 98, () -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
+        nombre(xt + 18, 98, 23, 11, secondes, 11, " s", 5, 300, v -> secondes = v);
+        nombre(xt + 76, 98, 29, 11, minutes, 11, " min", 1, 60, v -> minutes = v);
         champ(G, 128, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
         bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 128, 48, 16, b -> {
             String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
@@ -539,18 +571,13 @@ public class EvenementScreen extends Screen {
         String[] j = {"L", "M", "M", "J", "V", "S", "D"};
         for (int i = 0; i < 7; i++) Kit.ecrireCentre(g, j[i], 10, true, x + 20 + i * 19 + 8, y + 70, theme.doux());
         Kit.section(g, "Heure", x + 18, y + 198, theme);
-        String hh = String.format(Locale.ROOT, "%02d", heure), mm = String.format(Locale.ROOT, "%02d", minute);
-        Kit.ecrireMilieu(g, hh, 18, true, x + 53 - Kit.largeur(hh, 18, true) / 2, y + 216, 11, theme.texte());
         Kit.ecrireMilieu(g, ":", 18, true, x + 88 - Kit.largeur(":", 18, true) / 2, y + 216, 11, theme.texte());
-        Kit.ecrireMilieu(g, mm, 18, true, x + 120 - Kit.largeur(mm, 18, true) / 2, y + 216, 11, theme.texte());
         Kit.ecrire(g, "Titre", 11, false, x + 170, y + HAUT, theme.doux());
         Kit.ecrire(g, "Description", 11, false, x + 265, y + HAUT, theme.doux());
         Kit.section(g, "Jeu préparé", x + 170, y + 78, theme);
         boolean jeu = !jeuPrevu.isEmpty();
         Kit.ecrire(g, "Temps", 11, false, x + 293, y + 117, theme.doux());
         int c = jeu ? theme.texte() : theme.doux();
-        Kit.ecrireMilieu(g, secondesPrevues + " s", 11, true, x + 316 - Kit.largeur(secondesPrevues + " s", 11, true) / 2, y + 127, 11, c);
-        Kit.ecrireMilieu(g, minutesPrevues + " min", 11, true, x + 369 - Kit.largeur(minutesPrevues + " min", 11, true) / 2, y + 127, 11, c);
         String quand = jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
                 + String.format(Locale.ROOT, " à %02dh%02d", heure, minute);
         Kit.ecrire(g, Kit.couper(autoPrevu ? "Ouvrir tout seul " + quand : "Ouverture à la main (" + quand + ")", 12, true, 199),
@@ -564,8 +591,6 @@ public class EvenementScreen extends Screen {
         int lc = (LG - 5) / 2, xt = x + G + lc + 5;
         Kit.section(g, e.jeuEnCours() ? "Cache-cache · partie en cours" : "Cache-cache", x + G, y + HAUT, theme);
         Kit.ecrire(g, "Temps", 11, false, xt + 6, y + 90, theme.doux());
-        Kit.ecrireMilieu(g, secondes + " s", 11, true, xt + 30 - Kit.largeur(secondes + " s", 11, true) / 2, y + 98, 11, theme.texte());
-        Kit.ecrireMilieu(g, minutes + " min", 11, true, xt + 90 - Kit.largeur(minutes + " min", 11, true) / 2, y + 98, 11, theme.texte());
         Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 120, theme.doux());
         listeJoueurs(g, e, "prêt");
         String aide = e.participants().size() < 2 ? "Il faut au moins 2 joueurs dans le monde d'événement."
