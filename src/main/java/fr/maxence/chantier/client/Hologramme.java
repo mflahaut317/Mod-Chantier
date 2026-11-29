@@ -284,14 +284,16 @@ final class Hologramme {
         if (plan != null && suivre) suivreViseur(mc);
         vise = -1;
         boolean blocs = modeBlocs && BlocsFantomes.disponible();
-        if (plan == null || origine == null || !visible || !mc.level.dimension().identifier().toString().equals(dimension)) {
+        boolean ici = plan != null && origine != null && mc.level.dimension().identifier().toString().equals(dimension);
+        // L'avancement se suit même quand l'hologramme est masqué
+        if (ici) statistiquesParTranche(mc);
+        if (!ici || !visible) {
             BlocsFantomes.vider();
             return;
         }
-        if (index == null || index.plan() != plan) { index = new IndexPlan(plan); statPos = 0; statBons = 0; statVus = 0; }
+        if (index == null || index.plan() != plan) { index = new IndexPlan(plan); }
         compteur++;
         if (!suivre) chercherVise(mc);
-        statistiquesParTranche(mc);
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int px = mc.player.getBlockX(), py = mc.player.getBlockY(), pz = mc.player.getBlockZ();
@@ -371,20 +373,91 @@ final class Hologramme {
      * même un énorme schéma ne bloque jamais le jeu, le compteur se met à jour en continu.
      */
     private static void statistiquesParTranche(Minecraft mc) {
+        String cle = plan.n + "|" + System.identityHashCode(plan) + "|" + origine.asLong() + "|" + rotation;
+        if (!cle.equals(cleFaits)) {
+            // Nouveau plan ou plan déplacé : on repart de zéro
+            cleFaits = cle;
+            faits = new java.util.BitSet(plan.n);
+            statPos = 0; statBons = 0; statVus = 0;
+            faitsVersion++;
+        }
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         int fin = Math.min(plan.n, statPos + 20_000);
         for (int i = statPos; i < fin; i++) {
             monde(i, p);
+            // Zone pas chargée (trop loin) : on garde ce qu'on a vu la dernière fois
             if (!mc.level.isLoaded(p)) continue;
             statVus++;
-            if (mc.level.getBlockState(p).getBlock() == plan.blocs[i]) statBons++;
+            boolean bon = mc.level.getBlockState(p).getBlock() == plan.blocs[i];
+            if (bon) statBons++;
+            faits.set(i, bon);
         }
         statPos = fin;
         if (statPos >= plan.n) {
             poses = statBons;
             total = statVus;
             statPos = 0; statBons = 0; statVus = 0;
+            faitsVersion++;
         }
+    }
+
+    // ---------- Avancement réel (écran Chantier) ----------
+
+    /** Bloc n° i vu bien posé (dernière fois que sa zone était chargée). */
+    static java.util.BitSet faits = new java.util.BitSet();
+    /** Change à chaque tour complet du plan : l'écran sait quand redessiner. */
+    static int faitsVersion;
+    private static String cleFaits = "";
+
+    /** Un plan est placé sur le terrain (son avancement est suivi bloc par bloc). */
+    static boolean place() { return plan != null && origine != null; }
+
+    static int blocsPoses() { return place() ? Math.min(faits.cardinality(), plan.n) : 0; }
+
+    static int blocsTotal() { return place() ? plan.n : 0; }
+
+    private static java.util.Map<Block, int[]> parBloc = new java.util.LinkedHashMap<>();
+    private static int versionParBloc = -1;
+    private static LecteurLitematic.Plan planParBloc;
+
+    /** Par bloc du plan : {posés, total}, du plus nombreux au moins nombreux. */
+    static java.util.Map<Block, int[]> parBloc() {
+        if (!place()) return java.util.Map.of();
+        if (versionParBloc != faitsVersion || planParBloc != plan) {
+            java.util.Map<Block, int[]> m = new java.util.HashMap<>();
+            for (int i = 0; i < plan.n; i++) {
+                int[] c = m.computeIfAbsent(plan.blocs[i], k -> new int[2]);
+                c[1]++;
+                if (faits.get(i)) c[0]++;
+            }
+            java.util.List<java.util.Map.Entry<Block, int[]>> l = new java.util.ArrayList<>(m.entrySet());
+            l.sort((a, b) -> Integer.compare(b.getValue()[1], a.getValue()[1]));
+            parBloc = new java.util.LinkedHashMap<>();
+            for (var e : l) parBloc.put(e.getKey(), e.getValue());
+            versionParBloc = faitsVersion;
+            planParBloc = plan;
+        }
+        return parBloc;
+    }
+
+    /** Hologramme depuis un plan déjà lu (schéma de la galerie) : il suit le viseur pour être placé. */
+    static String chargerPlan(LecteurLitematic.Plan p, String nomPlan) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return "Entre dans le monde d'abord.";
+        if (p == null || p.n == 0) return "Ce schéma ne contient aucun bloc.";
+        plan = p;
+        fichier = null;
+        nom = nomPlan;
+        origine = mc.player.blockPosition();
+        rotation = 0;
+        couche = -1;
+        visible = true;
+        dimension = mc.level.dimension().identifier().toString();
+        poses = 0;
+        total = 0;
+        avantSuivi = null;
+        suivre = true;
+        return null;
     }
 
     /** Suit le regard (jusqu'à 24 blocs) et note le premier bloc fantôme pas encore bien posé. */

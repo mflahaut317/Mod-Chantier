@@ -153,6 +153,28 @@ public final class Actions {
                 Chantiers.sauver();
                 repondre(joueur, "Le chantier n'est plus lié à la party (les membres restent).", false);
             }
+            case "retirer_membre" -> {
+                java.util.UUID chef = projet.chef();
+                if (chef == null || !chef.equals(joueur.getUUID())) {
+                    repondre(joueur, "Seul le chef du chantier peut retirer un membre.", false);
+                    return;
+                }
+                java.util.UUID cible = projet.membreParNom(valeur);
+                if (cible == null || cible.equals(joueur.getUUID())) { repondre(joueur, valeur + " n'est pas dans ce chantier.", false); return; }
+                projet.retirerMembre(cible);
+                Chantiers.sauver();
+                ServerPlayer enLigne = serveur.getPlayerList().getPlayer(cible);
+                if (enLigne != null) {
+                    Projet.envoyerBrut(enLigne, Projet.VIDE);
+                    HoloServeur.envoyerRetrait(enLigne);
+                    repondre(enLigne, "Tu as été retiré du chantier « " + projet.titre() + " ».", false);
+                }
+                projet.forcerEnvoi();
+                projet.recompter(serveur);
+                projet.diffuser(serveur);
+                repondre(joueur, valeur + " retiré du chantier.", false);
+            }
+            case "holo_poser" -> repondre(joueur, HoloServeur.poser(joueur, projet), false);
             case "holo_position" -> HoloServeur.position(joueur, projet, valeur);
             case "holo_retirer" -> HoloServeur.retirer(projet, serveur);
             case "arreter" -> {

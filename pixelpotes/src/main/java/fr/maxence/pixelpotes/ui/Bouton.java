@@ -20,7 +20,11 @@ public class Bouton extends AbstractButton {
         /** Petit bouton carré « − » / « + ». */
         PETIT,
         /** Jour du calendrier. */
-        JOUR
+        JOUR,
+        /** Filtre en pastille grise (« Blocs du plan » / « À récolter ») : choisi = fond blanc 12 %, texte blanc. */
+        FILTRE,
+        /** Action dangereuse : fond rouge 12 %, contour rouge, texte rouge clair (« Supprimer »). */
+        DANGER
     }
 
     private final Genre genre;
@@ -30,6 +34,8 @@ public class Bouton extends AbstractButton {
     private String etiquette = "";
     private boolean choisi;
     private int taille;
+    private boolean centrer;
+    private String symbole;
     // Animation douce du survol (0 = repos, 1 = survolé), comme les transitions de la maquette
     private float survolAnime;
     private long dernierDessin;
@@ -42,7 +48,7 @@ public class Bouton extends AbstractButton {
         this.action = action;
         this.taille = switch (genre) {
             case PRINCIPAL -> 14;
-            case SECONDAIRE, ONGLET, JOUR -> 12;
+            case SECONDAIRE, ONGLET, JOUR, FILTRE, DANGER -> 12;
             case CARTE -> 11;
             case PETIT -> 14;
         };
@@ -63,6 +69,23 @@ public class Bouton extends AbstractButton {
     public Bouton etiquette(String e) {
         this.etiquette = e;
         return this;
+    }
+
+    /** Carte sans étiquette : texte centré au lieu d'aligné à gauche. */
+    public Bouton centrer(boolean c) {
+        this.centrer = c;
+        return this;
+    }
+
+    /** Symbole du kit (« tourner_gauche »…) dessiné au centre à la place du texte. */
+    public Bouton symbole(String nom) {
+        this.symbole = nom;
+        return this;
+    }
+
+    public void texte(String t) {
+        this.texte = t;
+        setMessage(Kit.gras(t));
     }
 
     /** Taille du texte en px de maquette. */
@@ -98,11 +121,23 @@ public class Bouton extends AbstractButton {
                 Kit.contour(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(31 + 33 * a)));
                 centre(g, true, active ? 0xFFD7D8DA : theme.doux());
             }
+            case FILTRE -> {
+                if (choisi) Kit.plein(g, x, y, l, h, 0x1FFFFFFF);
+                else if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(15 * a)));
+                centre(g, true, choisi ? theme.texte() : melange(theme.doux(), theme.texte(), a));
+            }
+            case DANGER -> {
+                Kit.plein(g, x, y, l, h, Theme.alpha(0xE84D4D, Math.round(31 + 25 * a)));
+                Kit.contour(g, x, y, l, h, 0x99E84D4D);
+                centre(g, true, active ? 0xFFFF8F8F : theme.doux());
+            }
             case CARTE -> {
                 Kit.carte(g, x, y, l, h, choisi, theme);
                 if (a > 0.01f && !choisi) Kit.contour(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(48 * a)));
                 int px = 6; // padding 12 px de maquette
-                if (etiquette.isEmpty()) {
+                if (etiquette.isEmpty() && centrer) {
+                    centre(g, true, active ? theme.texte() : theme.doux());
+                } else if (etiquette.isEmpty()) {
                     Kit.ecrireMilieu(g, texte, taille, true, x + px, y, h, active ? theme.texte() : theme.doux());
                 } else {
                     Kit.ecrire(g, etiquette, 11, false, x + px, y + px, theme.doux());
@@ -146,6 +181,11 @@ public class Bouton extends AbstractButton {
     }
 
     private void centre(GuiGraphicsExtractor g, boolean gras, int couleur) {
+        if (symbole != null) {
+            int t = Math.max(6, Math.min(getWidth(), getHeight()) - 7);
+            Kit.symbole(g, symbole, getX() + (getWidth() - t) / 2, getY() + (getHeight() - t) / 2, t, couleur);
+            return;
+        }
         int tl = Kit.largeur(texte, taille, gras);
         Kit.ecrireMilieu(g, texte, taille, gras, getX() + (getWidth() - tl) / 2, getY(), getHeight(), couleur);
     }

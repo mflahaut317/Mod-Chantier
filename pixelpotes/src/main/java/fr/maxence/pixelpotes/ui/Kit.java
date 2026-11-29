@@ -23,7 +23,7 @@ public final class Kit {
 
 
     /** Tailles de police disponibles (px de maquette) : assets/pixelpotes/font/m&lt;px&gt;[g].json */
-    private static final int[] TAILLES = {10, 11, 12, 13, 14, 15, 17, 18, 20, 24};
+    private static final int[] TAILLES = {10, 11, 12, 13, 14, 15, 17, 18, 20, 24, 30};
 
     public static final FontDescription POLICE = police(13, false);
     public static final FontDescription POLICE_GRAS = police(13, true);
@@ -218,6 +218,25 @@ public final class Kit {
     public static void icone(GuiGraphicsExtractor g, ItemStack objet, int x, int y, Theme t) {
         plein(g, x, y, 17, 17, t.accent());
         g.item(objet, x, y);
+    }
+
+    /**
+     * Petit symbole net (textures/gui/kit/symboles/&lt;nom&gt;.png, 64 × 64, blanc) teinté et mis à la taille voulue :
+     * « coche », « tourner_gauche », « tourner_droite », « info ».
+     */
+    public static void symbole(GuiGraphicsExtractor g, String nom, int x, int y, int taille, int couleur) {
+        g.blit(RenderPipelines.GUI_TEXTURED, id("textures/gui/kit/symboles/" + nom + ".png"), x, y, 0f, 0f,
+                taille, taille, 64, 64, 64, 64, couleur);
+    }
+
+    /** Vraie icône d'objet Minecraft réduite (taille en unités d'interface, 16 = taille normale). */
+    public static void objet(GuiGraphicsExtractor g, ItemStack objet, int x, int y, int taille) {
+        if (taille == 16) { g.item(objet, x, y); return; }
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(taille / 16f, taille / 16f);
+        g.item(objet, 0, 0);
+        g.pose().popMatrix();
     }
 
     /** Petit titre de section en capitales couleur du thème (« CACHE-CACHE », 13 px gras, espacé). */

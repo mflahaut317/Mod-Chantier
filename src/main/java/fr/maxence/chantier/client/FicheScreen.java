@@ -70,7 +70,7 @@ public class FicheScreen extends CadreScreen {
         // Aperçu de la description telle qu'elle apparaîtra dans la galerie
         texte(g, font, "Aperçu :", x, py + 92, DOUX);
         int y = py + 104;
-        for (String ligne : GalerieScreen.couper(font, champDescription.getValue(), LARGEUR, 6)) {
+        for (String ligne : CadreScreen.couper(font, champDescription.getValue(), LARGEUR, 6)) {
             texte(g, font, ligne, x, y, TEXTE);
             y += 10;
         }

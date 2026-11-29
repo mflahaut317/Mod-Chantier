@@ -22,3 +22,11 @@ Suivi de chantier : liste de matériaux depuis Google Sheets, comptage des coffr
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Kit d'interface (écrans du chantier) : seulement chez les joueurs
+[[dependencies.${mod_id}]]
+    modId="pixelpotes"
+    type="required"
+    versionRange="[1.7.0,)"
+    ordering="AFTER"
+    side="CLIENT"

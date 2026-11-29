@@ -123,7 +123,7 @@ public class TutoScreen extends CadreScreen {
                 } else {
                     icone(g, new ItemStack(l.icone()), tx, y);
                 }
-                List<String> morceaux = GalerieScreen.couper(font, l.texte(), tl, 2);
+                List<String> morceaux = CadreScreen.couper(font, l.texte(), tl, 2);
                 int ty = morceaux.size() == 1 ? y + 6 : y + 1;
                 for (String m : morceaux) { texte(g, font, m, tx + 26, ty, TEXTE); ty += 10; }
             }

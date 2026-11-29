@@ -117,6 +117,8 @@ repositories {
 
 dependencies {
     compileOnly "maven.modrinth:open-parties-and-claims:neoforge-26.3-0.33.0"
+    // Kit d'interface Pixel Potes (écrans du chantier), construit juste avant dans le même workflow
+    compileOnly fileTree(dir: 'pixelpotes/build/libs', include: 'pixelpotes-*.jar', exclude: '*-sources.jar')
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"

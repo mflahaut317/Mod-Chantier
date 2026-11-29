@@ -131,6 +131,23 @@ public final class Projet {
 
     public boolean sansMembre() { return donnees.membres.isEmpty(); }
 
+    /** Le chef = le premier membre (celui qui a créé le chantier). */
+    public UUID chef() {
+        for (String id : donnees.membres.keySet()) {
+            try { return UUID.fromString(id); } catch (IllegalArgumentException e) { return null; }
+        }
+        return null;
+    }
+
+    public UUID membreParNom(String pseudo) {
+        for (Map.Entry<String, String> e : donnees.membres.entrySet()) {
+            if (e.getValue().equalsIgnoreCase(pseudo.strip())) {
+                try { return UUID.fromString(e.getKey()); } catch (IllegalArgumentException ex) { return null; }
+            }
+        }
+        return null;
+    }
+
     public String nomsMembres() { return String.join(", ", donnees.membres.values()); }
 
     /** Membres actuellement connectés. */

@@ -137,4 +137,26 @@ public abstract class CadreScreen extends Screen {
         g.fill(x, y, x + 11, y + 11, NOIR);
         g.fill(x + 1, y + 1, x + 10, y + 10, couleur);
     }
+
+    /** Coupe un texte en lignes (police Minecraft), au plus maxLignes. */
+    static java.util.List<String> couper(net.minecraft.client.gui.Font font, String texte, int largeur, int maxLignes) {
+        java.util.List<String> lignes = new java.util.ArrayList<>();
+        StringBuilder courante = new StringBuilder();
+        for (String mot : texte.strip().split("\\s+")) {
+            if (mot.isEmpty()) continue;
+            String essai = courante.isEmpty() ? mot : courante + " " + mot;
+            if (font.width(essai) <= largeur) { courante.setLength(0); courante.append(essai); continue; }
+            if (!courante.isEmpty()) lignes.add(courante.toString());
+            courante.setLength(0);
+            courante.append(font.width(mot) <= largeur ? mot : font.plainSubstrByWidth(mot, largeur));
+        }
+        if (!courante.isEmpty()) lignes.add(courante.toString());
+        if (lignes.size() > maxLignes) {
+            java.util.List<String> coupees = new java.util.ArrayList<>(lignes.subList(0, maxLignes));
+            String derniere = coupees.get(maxLignes - 1);
+            coupees.set(maxLignes - 1, font.plainSubstrByWidth(derniere, largeur - font.width("…")) + "…");
+            return coupees;
+        }
+        return lignes;
+    }
 }

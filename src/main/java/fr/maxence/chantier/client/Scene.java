@@ -107,6 +107,67 @@ final class Scene {
         return s;
     }
 
+    static final int CONTOUR_PLAN = 0xFFBEE1FF;
+    static final int CONTOUR_COUCHE = 0xFFFFAA6E;
+
+    /**
+     * Maquette 3D du chantier : blocs posés avec leur vraie texture, blocs à poser en verre bleuté.
+     * couche >= 0 : seulement jusqu'à cette couche (la couche elle-même en orange) ; construit : sans les blocs à poser.
+     * Les gros plans sont réduits (un cube = plusieurs blocs) pour rester fluides.
+     */
+    static Scene depuisPlan(LecteurLitematic.Plan plan, java.util.BitSet faits, int rotation, int couche, boolean construit) {
+        Scene s = new Scene();
+        if (plan == null || plan.n == 0) return s;
+        int grand = Math.max(plan.sx, Math.max(plan.sy, plan.sz));
+        int pas = Math.max(1, (grand + 63) / 64);
+        int sx = (plan.sx + pas - 1) / pas, sy = (plan.sy + pas - 1) / pas, sz = (plan.sz + pas - 1) / pas;
+        // case -> 0 vide, 1 à poser, 2 posé, 3 à poser sur la couche choisie (+ index du bloc)
+        byte[] etat = new byte[sx * sy * sz];
+        int[] bloc = new int[sx * sy * sz];
+        for (int i = 0; i < plan.n; i++) {
+            int y = plan.pos[i * 3 + 1];
+            if (couche >= 0 && y > couche) continue;
+            boolean fait = faits.get(i);
+            if (construit && !fait) continue;
+            int c = plan.pos[i * 3] / pas + (plan.pos[i * 3 + 2] / pas) * sx + (y / pas) * sx * sz;
+            byte e = fait ? (byte) 2 : (couche >= 0 && y == couche) ? (byte) 3 : (byte) 1;
+            if (etat[c] == 0 || e == 2) { etat[c] = e; bloc[c] = i; }
+        }
+        int n = 0;
+        for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) {
+            int c = x + z * sx + y * sx * sz;
+            if (etat[c] == 0) continue;
+            int rx, rz;
+            switch (rotation & 3) {
+                case 1 -> { rx = sz - 1 - z; rz = x; }
+                case 2 -> { rx = sx - 1 - x; rz = sz - 1 - z; }
+                case 3 -> { rx = z; rz = sx - 1 - x; }
+                default -> { rx = x; rz = z; }
+            }
+            if (etat[c] == 2 && pleinPlan(etat, sx, sy, sz, rotation, rx, y + 1, rz)
+                    && pleinPlan(etat, sx, sy, sz, rotation, rx + 1, y, rz) && pleinPlan(etat, sx, sy, sz, rotation, rx, y, rz + 1)) continue;
+            if (etat[c] == 2) s.blocReel(rx, y, rz, plan.blocs[bloc[c]]);
+            else s.vide(rx, y, rz, etat[c] == 3 ? CONTOUR_COUCHE : CONTOUR_PLAN);
+            if (++n >= 14_000) return s;
+        }
+        return s;
+    }
+
+    /** Case posée (opaque), en coordonnées tournées. */
+    private static boolean pleinPlan(byte[] etat, int sx, int sy, int sz, int rotation, int rx, int y, int rz) {
+        int x, z;
+        switch (rotation & 3) {
+            case 1 -> { x = rz; z = sz - 1 - rx; }
+            case 2 -> { x = sx - 1 - rx; z = sz - 1 - rz; }
+            case 3 -> { x = sx - 1 - rz; z = rx; }
+            default -> { x = rx; z = rz; }
+        }
+        if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return false;
+        return etat[x + z * sx + y * sx * sz] == 2;
+    }
+
+    boolean vide() { return cubes.isEmpty(); }
+
     /** Case pleine, en coordonnées tournées (inverse de la rotation de depuis()). */
     private static boolean plein(Volume.Grille g, int rotation, int rx, int y, int rz) {
         int x, z;
@@ -321,10 +382,13 @@ final class Scene {
                 } else {
                     couleur = texture == null ? c.couleur() : 0xFFFF00FF;
                 }
-                if (c.contour() != 0 && (u < 1 || v < 1 || u >= 15 || v >= 15)) couleur = c.contour();
+                boolean bord = c.contour() != 0 && (u < 1 || v < 1 || u >= 15 || v >= 15);
+                if (bord) couleur = c.contour();
                 couleur = 0xFF000000 | ombre(couleur, lumiere);
                 int i = px + py * w;
-                img[i] = c.alpha() >= 255 ? couleur : melanger(img[i], couleur, c.alpha());
+                // le contour des blocs à poser reste net (presque opaque), leur verre est transparent
+                int alpha = bord ? Math.max(c.alpha(), 220) : c.alpha();
+                img[i] = alpha >= 255 ? couleur : melanger(img[i], couleur, alpha);
             }
         }
     }
@@ -336,11 +400,15 @@ final class Scene {
         return 0xFF000000 | (r << 16) | (v << 8) | bl;
     }
 
+    /** Pose une couleur transparente sur un pixel (qui peut lui-même être transparent). */
     private static int melanger(int fond, int c, int alpha) {
-        if ((fond >>> 24) == 0) return (alpha << 24) | (c & 0xFFFFFF);
-        int r = (((c >> 16) & 255) * alpha + ((fond >> 16) & 255) * (255 - alpha)) / 255;
-        int v = (((c >> 8) & 255) * alpha + ((fond >> 8) & 255) * (255 - alpha)) / 255;
-        int b = ((c & 255) * alpha + (fond & 255) * (255 - alpha)) / 255;
-        return 0xFF000000 | (r << 16) | (v << 8) | b;
+        int fa = fond >>> 24;
+        if (fa == 0) return (alpha << 24) | (c & 0xFFFFFF);
+        int sortie = alpha + fa * (255 - alpha) / 255;
+        if (sortie == 0) return 0;
+        int r = (((c >> 16) & 255) * alpha + ((fond >> 16) & 255) * fa * (255 - alpha) / 255) / sortie;
+        int v = (((c >> 8) & 255) * alpha + ((fond >> 8) & 255) * fa * (255 - alpha) / 255) / sortie;
+        int b = ((c & 255) * alpha + (fond & 255) * fa * (255 - alpha) / 255) / sortie;
+        return (sortie << 24) | (Math.min(255, r) << 16) | (Math.min(255, v) << 8) | Math.min(255, b);
     }
 }
