@@ -137,7 +137,9 @@ public class Evenements {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract e) -> {
             if (e.getEntity() instanceof ServerPlayer j && Evenements.estMonde(j.level().dimension())
                     && e.getTarget() instanceof net.minecraft.world.entity.Interaction
-                    && CacheCache.choisirBlocDepuisBoite(j.level().getServer(), j, e.getTarget())) {
+                    && (CacheCache.choisirBlocDepuisBoite(j.level().getServer(), j, e.getTarget())
+                        || (e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                            && Deguisement.utiliser(j.level().getServer(), j, e.getTarget())))) {
                 e.setCanceled(true);
             }
         });

@@ -106,6 +106,51 @@ final class Deguisement {
         return true;
     }
 
+    /**
+     * Un autre joueur fait clic droit sur un bloc déguisé : il s'utilise comme le vrai (coffre vide, établi…),
+     * pour qu'un chercheur ne repère pas le faux bloc parce qu'il ne s'ouvre pas.
+     */
+    static boolean utiliser(MinecraftServer serveur, ServerPlayer j, net.minecraft.world.entity.Entity boite) {
+        Bloc b = null;
+        for (var e : BLOCS.entrySet()) if (e.getValue().boite == boite && !e.getKey().equals(j.getUUID())) b = e.getValue();
+        if (b == null) return false;
+        var bloc = b.etat.getBlock();
+        var titre = bloc.getName();
+        net.minecraft.world.inventory.MenuConstructor menu = null;
+        String son = null;
+        if (bloc instanceof net.minecraft.world.level.block.ChestBlock || bloc instanceof net.minecraft.world.level.block.BarrelBlock
+                || bloc instanceof net.minecraft.world.level.block.EnderChestBlock || bloc instanceof net.minecraft.world.level.block.ShulkerBoxBlock) {
+            menu = (id, inv, p) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inv);
+            son = bloc instanceof net.minecraft.world.level.block.BarrelBlock ? "minecraft:block.barrel.open"
+                    : bloc instanceof net.minecraft.world.level.block.ShulkerBoxBlock ? "minecraft:block.shulker_box.open"
+                    : bloc instanceof net.minecraft.world.level.block.EnderChestBlock ? "minecraft:block.ender_chest.open" : "minecraft:block.chest.open";
+        } else if (bloc instanceof net.minecraft.world.level.block.CraftingTableBlock && bloc == net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.CraftingMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.FURNACE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.FurnaceMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.SMOKER) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.SmokerMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.BLAST_FURNACE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.BlastFurnaceMenu(id, inv);
+        } else if (bloc instanceof net.minecraft.world.level.block.AnvilBlock) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.AnvilMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.GRINDSTONE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.GrindstoneMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.STONECUTTER) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.StonecutterMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.LOOM) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.LoomMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.CARTOGRAPHY_TABLE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.CartographyTableMenu(id, inv);
+        } else if (bloc == net.minecraft.world.level.block.Blocks.SMITHING_TABLE) {
+            menu = (id, inv, p) -> new net.minecraft.world.inventory.SmithingMenu(id, inv);
+        }
+        if (menu == null) return true; // bloc sans interface : rien ne se passe, comme le vrai
+        j.openMenu(new net.minecraft.world.SimpleMenuProvider(menu, titre));
+        if (son != null) Outils.son(serveur, j, son);
+        return true;
+    }
+
     /** Blocs qu'on ouvre ou actionne : un caché s'en sert au lieu de s'y déguiser. */
     private static boolean ouvrable(BlockState etat) {
         var bloc = etat.getBlock();
