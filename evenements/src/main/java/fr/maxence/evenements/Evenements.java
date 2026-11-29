@@ -284,6 +284,14 @@ public class Evenements {
         return 1;
     }
 
+    /** /lg test : partie d'essai dès 2 joueurs (personne ne meurt, arrêt avec /lg stop). */
+    private static int testLg(CommandContext<CommandSourceStack> ctx, int debat) {
+        if (!organisateur(ctx)) return 0;
+        String erreur = LoupGarou.lancer(ctx.getSource().getServer(), debat, true);
+        if (erreur != null) { dire(ctx, "§c" + erreur); return 0; }
+        return 1;
+    }
+
     private static int lancerLg(CommandContext<CommandSourceStack> ctx, int debat) {
         if (!organisateur(ctx)) return 0;
         String erreur = LoupGarou.lancer(ctx.getSource().getServer(), debat);
@@ -576,6 +584,10 @@ public class Evenements {
                         .executes(ctx -> lancerLg(ctx, 90))
                         .then(Commands.argument("debat", IntegerArgumentType.integer(30, 600))
                                 .executes(ctx -> lancerLg(ctx, IntegerArgumentType.getInteger(ctx, "debat")))))
+                .then(Commands.literal("test")
+                        .executes(ctx -> testLg(ctx, 60))
+                        .then(Commands.argument("debat", IntegerArgumentType.integer(30, 600))
+                                .executes(ctx -> testLg(ctx, IntegerArgumentType.getInteger(ctx, "debat")))))
                 .then(Commands.literal("stop").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
                     LoupGarou.arreter(ctx.getSource().getServer());

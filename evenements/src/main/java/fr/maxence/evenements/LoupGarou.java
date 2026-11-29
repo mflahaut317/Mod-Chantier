@@ -60,11 +60,19 @@ final class LoupGarou {
 
     // ---------- Lancement ----------
 
+    /** Mode test (/lg test) : dès 2 joueurs, personne ne meurt vraiment et la partie ne s'arrête qu'avec /lg stop. */
+    private static boolean test = false;
+
     static String lancer(MinecraftServer serveur, int debat) {
+        return lancer(serveur, debat, false);
+    }
+
+    static String lancer(MinecraftServer serveur, int debat, boolean essai) {
         if (enCours()) return "Une partie de Loup-Garou est déjà en cours (/lg stop).";
         if (CacheCache.enCours()) return "Une partie de cache-cache est en cours.";
         List<ServerPlayer> joueurs = new ArrayList<>(Etat.participants(serveur));
-        if (joueurs.size() < 4) return "Il faut au moins 4 joueurs dans le monde d'événement.";
+        if (joueurs.size() < (essai ? 2 : 4)) return "Il faut au moins " + (essai ? 2 : 4) + " joueurs dans le monde d'événement.";
+        test = essai;
         dureeDebat = Math.max(30, Math.min(600, debat));
         ROLES.clear(); NOMS.clear(); VIVANTS.clear(); VOTES.clear(); SONDAGES.clear(); MORTS_A_ANNONCER.clear();
         Collections.shuffle(joueurs, new java.util.Random());
@@ -73,8 +81,8 @@ final class LoupGarou {
         int loups = Math.max(1, n / 4);
         for (int i = 0; i < loups; i++) paquet.add(Role.LOUP);
         paquet.add(Role.VOYANTE);
-        if (n >= 5) paquet.add(Role.SORCIERE);
-        if (n >= 6) paquet.add(Role.CHASSEUR);
+        if (n >= (test ? 3 : 5)) paquet.add(Role.SORCIERE);
+        if (n >= (test ? 4 : 6)) paquet.add(Role.CHASSEUR);
         while (paquet.size() < n) paquet.add(Role.VILLAGEOIS);
         Collections.shuffle(paquet, new java.util.Random());
         for (int i = 0; i < n; i++) {
@@ -94,6 +102,8 @@ final class LoupGarou {
         Outils.commande(serveur, "team modify loupgarou nametagVisibility never");
         for (ServerPlayer j : joueurs) Outils.commande(serveur, "team join loupgarou " + j.getScoreboardName());
         passer(serveur, Phase.ROLES);
+        if (test) for (ServerPlayer j : joueurs) j.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "§c[Loup-Garou] §7Mode test : personne ne meurt vraiment, la partie tourne jusqu'à §e/lg stop§7."));
         for (ServerPlayer p : serveur.getPlayerList().getPlayers()) Evenements.envoyerEtat(p, false);
         return null;
     }
@@ -282,6 +292,10 @@ final class LoupGarou {
     }
 
     private static void tuer(MinecraftServer serveur, UUID id) {
+        if (test) { // mode test : la mort est annoncée (écrans, chasseur) mais le joueur reste en jeu
+            if (VIVANTS.contains(id) && ROLES.get(id) == Role.CHASSEUR) chasseurMort = id;
+            return;
+        }
         if (!VIVANTS.remove(id)) return;
         if (ROLES.get(id) == Role.CHASSEUR) chasseurMort = id;
         ServerPlayer j = serveur.getPlayerList().getPlayer(id);
@@ -312,6 +326,7 @@ final class LoupGarou {
     }
 
     private static boolean verifierVictoire(MinecraftServer serveur) {
+        if (test && !VIVANTS.isEmpty()) return false; // mode test : seulement /lg stop
         int loups = 0, autres = 0;
         for (UUID id : VIVANTS) if (ROLES.get(id).loup) loups++; else autres++;
         if (loups > 0 && loups < autres) return false;
