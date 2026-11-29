@@ -330,8 +330,14 @@ public class ChantierScreen extends Screen {
         }
     }
 
+    /** Fond plein écran des écrans du chantier : papier bleu de plan quadrillé. */
+    static void fondPlan(GuiGraphicsExtractor g, int largeur, int hauteur) {
+        g.fill(0, 0, largeur, hauteur, 0xF0123A63);
+        quadrillage(g, 0, 0, largeur, hauteur, 0);
+    }
+
     /** Fond bleu de plan quadrillé (lignes fines tous les 8, plus marquées tous les 40). */
-    private static void quadrillage(GuiGraphicsExtractor g, int x, int y, int l, int h, int marge) {
+    static void quadrillage(GuiGraphicsExtractor g, int x, int y, int l, int h, int marge) {
         for (int i = 8; i < l - marge; i += 8) {
             if (i < marge) continue;
             g.fill(x + i, y + marge, x + i + 1, y + h - marge, i % 40 == 0 ? 0x24FFFFFF : 0x12FFFFFF);
@@ -746,7 +752,8 @@ public class ChantierScreen extends Screen {
             int dl = (rl - 4) / 2;
             bouton(Bouton.Genre.SECONDAIRE, "Modifier", rx, 217, dl, 17, () ->
                     minecraft.gui.setScreen(new FicheScreen(this, "Modifier la fiche", e.nom(), e.description(), "Enregistrer",
-                            (nom, description) -> envoyer("galerie_modifier", e.id() + "\n" + nom + "\n" + description)))).taille(11);
+                            (nom, description) -> envoyer("galerie_modifier", e.id() + "\n" + nom + "\n" + description))
+                            .apercu(sceneGalerie(e.id()), "par " + e.auteur() + " · " + quantite(totalBlocs(e)) + " blocs"))).taille(11);
             bouton(Bouton.Genre.SECONDAIRE, confirmerRetrait ? "Sûr ?" : "Retirer", rx + dl + 4, 217, rl - dl - 4, 17, () -> {
                 if (confirmerRetrait) {
                     envoyer("galerie_supprimer", e.id());
@@ -807,13 +814,14 @@ public class ChantierScreen extends Screen {
             GaleriePayload.Entree e = SchemaScreen.preparer(fichier);
             if (e == null) { dire("Ce schéma ne contient aucun bloc."); return; }
             byte[] volume = Volume.encoder(LecteurLitematic.lirePlan(fichier));
+            Volume.Grille gr = Volume.decoder(volume);
             minecraft.gui.setScreen(new FicheScreen(this, "Partager dans la galerie", e.nom(), "", "Partager",
                     (nom, description) -> {
                         ClientPacketDistributor.sendToServer(new fr.maxence.chantier.PartagePayload(new GaleriePayload.Entree(
                                 "", nom, "", description, e.largeur(), e.hauteur(), e.apercu(), e.lignes()), volume));
                         dire("Envoi de « " + nom + " » dans la galerie commune…");
                         mesSchemas = false;
-                    }));
+                    }).apercu(gr == null ? null : Scene.depuis(gr, 0), "par toi · " + quantite(totalBlocs(e)) + " blocs"));
         } catch (IOException | RuntimeException ex) {
             dire("Lecture impossible : " + ex.getMessage());
         }
@@ -848,6 +856,12 @@ public class ChantierScreen extends Screen {
             scenes.put("g:" + id, s);
         }
         return s;
+    }
+
+    private static int totalBlocs(GaleriePayload.Entree e) {
+        int total = 0;
+        for (EtatPayload.Ligne l : e.lignes()) total += l.requis();
+        return total;
     }
 
     private static String nomFichier(Path f) {
@@ -953,7 +967,7 @@ public class ChantierScreen extends Screen {
     }
 
     /** Coupe un texte en lignes (au plus max, la dernière finit par « … » si besoin). */
-    private static List<String> couperLignes(String texte, int px, int largeur, int max) {
+    static List<String> couperLignes(String texte, int px, int largeur, int max) {
         List<String> lignes = new ArrayList<>();
         StringBuilder courante = new StringBuilder();
         for (String mot : texte.strip().split("\\s+")) {
@@ -998,9 +1012,7 @@ public class ChantierScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        // Fond plein écran : papier bleu de plan quadrillé
-        g.fill(0, 0, width, height, 0xF0123A63);
-        quadrillage(g, 0, 0, width, height, 0);
+        fondPlan(g, width, height);
         ConfigPayload c = config();
         if (creation) {
             Kit.panneau(g, x0, y0, 260, 168, theme);
