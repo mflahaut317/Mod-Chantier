@@ -66,7 +66,10 @@ public class EvenementScreen extends Screen {
     private float interrupteur = 1f;
     private long dernierDessin;
 
-    private record Soiree(String date, String titre, String description, String jeu) {}
+    private record Soiree(String date, String titre, String description, String jeu, String jeuId, String reglages, boolean auto) {}
+
+    /** Numéro (1, 2…) de la soirée en cours de modification, 0 = nouvel événement. */
+    private int modifie = 0;
 
     public EvenementScreen() {
         super(Component.literal("Événement"));
@@ -84,7 +87,10 @@ public class EvenementScreen extends Screen {
                 JsonObject o = e.getAsJsonObject();
                 liste.add(new Soiree(o.get("date").getAsString(), o.get("titre").getAsString(),
                         o.has("description") ? o.get("description").getAsString() : "",
-                        nomDuJeu(o.has("jeu") ? o.get("jeu").getAsString() : "")));
+                        nomDuJeu(o.has("jeu") ? o.get("jeu").getAsString() : ""),
+                        o.has("jeu_id") ? o.get("jeu_id").getAsString() : "",
+                        o.has("reglages") ? o.get("reglages").getAsString() : "",
+                        o.has("auto") && o.get("auto").getAsBoolean()));
             }
         } catch (Exception ignored) { }
         return liste;
@@ -353,12 +359,48 @@ public class EvenementScreen extends Screen {
             final int numero = i + 1;
             bouton(Bouton.Genre.SECONDAIRE, "Retirer", L - G - 7 - 40, 52 + i * 44 + 11, 40, 17,
                     b -> commande("event annuler " + numero));
+            Soiree s = liste.get(i);
+            bouton(Bouton.Genre.SECONDAIRE, "Modifier", L - G - 7 - 40 - 5 - 46, 52 + i * 44 + 11, 46, 17,
+                    b -> modifier(numero, s));
         }
         bouton(Bouton.Genre.PRINCIPAL, "+ Nouvel événement", G, 217, L - 2 * G, 23, b -> {
+            modifie = 0;
             jour = LocalDate.now();
             mois = YearMonth.now();
             aller(Onglet.NOUVEAU);
         });
+    }
+
+    /** Ouvre le formulaire rempli avec la soirée choisie ; « Enregistrer » la remplace. */
+    private void modifier(int numero, Soiree s) {
+        modifie = numero;
+        try {
+            var d = java.time.OffsetDateTime.parse(s.date()).atZoneSameInstant(java.time.ZoneId.of("Europe/Paris"));
+            jour = d.toLocalDate();
+            mois = YearMonth.from(jour);
+            heure = d.getHour();
+            minute = d.getMinute();
+        } catch (Exception ignored) {
+            jour = LocalDate.now();
+            mois = YearMonth.now();
+        }
+        titre = s.titre();
+        description = s.description();
+        jeuPrevu = s.jeuId();
+        autoPrevu = s.auto();
+        cartePrevue = "";
+        for (String r : s.reglages().split(";")) {
+            String[] kv = r.split("=", 2);
+            if (kv.length < 2) continue;
+            switch (kv[0].trim()) {
+                case "mode" -> blocsPrevu = kv[1].trim().equals("blocs");
+                case "carte" -> cartePrevue = kv[1].trim();
+                case "s" -> { try { secondesPrevues = Integer.parseInt(kv[1].trim()); } catch (NumberFormatException ignored) { } }
+                case "m" -> { try { minutesPrevues = Integer.parseInt(kv[1].trim()); } catch (NumberFormatException ignored) { } }
+                default -> { }
+            }
+        }
+        aller(Onglet.NOUVEAU);
     }
 
     // ---------- Nouvel événement ----------
@@ -409,8 +451,8 @@ public class EvenementScreen extends Screen {
         nombre(305, 133, 20, 11, secondesPrevues, 11, " s", 5, 300, v -> secondesPrevues = v).setEditable(jeu);
         nombre(355, 133, 27, 11, minutesPrevues, 11, " min", 1, 60, v -> minutesPrevues = v).setEditable(jeu);
         // Publier / Annuler
-        bouton(Bouton.Genre.PRINCIPAL, "Publier", 170, 217, 174, 23, b -> publier());
-        bouton(Bouton.Genre.SECONDAIRE, "Annuler", 349, 217, 50, 23, b -> aller(Onglet.PROGRAMME));
+        bouton(Bouton.Genre.PRINCIPAL, modifie > 0 ? "Enregistrer" : "Publier", 170, 217, 174, 23, b -> publier());
+        bouton(Bouton.Genre.SECONDAIRE, "Annuler", 349, 217, 50, 23, b -> { modifie = 0; titre = ""; description = ""; aller(Onglet.PROGRAMME); });
     }
 
     /** L'interrupteur « Ouvrir tout seul » se clique sur toute sa ligne. */
@@ -472,6 +514,9 @@ public class EvenementScreen extends Screen {
             if (!cartePrevue.isEmpty()) options.append(";carte=").append(cartePrevue);
         }
         if (autoPrevu) options.append(options.isEmpty() ? "" : ";").append("auto=1");
+        // Modification : l'ancienne version est retirée, puis la nouvelle est programmée
+        if (modifie > 0) commande("event annuler " + modifie);
+        modifie = 0;
         commande("event planifier " + date + " " + h + " " + t + " | " + d + (options.isEmpty() ? "" : " | " + options));
         titre = "";
         description = "";
@@ -585,7 +630,7 @@ public class EvenementScreen extends Screen {
         Kit.icone(g, icone, x0 + G, y0 + 8, theme);
         int n = e == null ? 0 : e.participants().size();
         String joueurs = n + " joueur" + (n > 1 ? "s" : "") + " dans le monde";
-        String titreEcran = onglet == Onglet.NOUVEAU ? "NOUVEL ÉVÉNEMENT" : "ÉVÉNEMENT";
+        String titreEcran = onglet == Onglet.NOUVEAU ? (modifie > 0 ? "MODIFIER L'ÉVÉNEMENT" : "NOUVEL ÉVÉNEMENT") : "ÉVÉNEMENT";
         String sous = switch (onglet) {
             case ACCUEIL -> (e != null && e.ouvert() ? "Événement ouvert" : "Pas d'événement ouvert") + " · " + joueurs;
             case PROGRAMME -> {
@@ -724,7 +769,7 @@ public class EvenementScreen extends Screen {
             if (i == 0) {
                 long j = ChronoUnit.DAYS.between(LocalDate.now(), d.toLocalDate());
                 String quand = j <= 0 ? "AUJOURD'HUI" : j == 1 ? "DEMAIN" : "DANS " + j + " JOURS";
-                Kit.ecrireDroite(g, quand, 11, true, x + L - G - 7 - (organisateur() ? 47 : 0), yc + 16, theme.accent());
+                Kit.ecrireDroite(g, quand, 11, true, x + L - G - 7 - (organisateur() ? 98 : 0), yc + 16, theme.accent());
             }
         }
         if (!organisateur()) Kit.ecrireCentre(g, "Les organisateurs programment les soirées.", 12, false, x + L / 2, y + 226, theme.doux());
