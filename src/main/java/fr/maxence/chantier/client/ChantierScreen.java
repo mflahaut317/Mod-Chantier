@@ -442,11 +442,12 @@ public class ChantierScreen extends Screen {
         // Liste à gauche de l'écran : taille et nombre de lignes
         int xt = G + 7 + Kit.largeur("LISTE À L'ÉCRAN", 10, true) + 10;
         int xl = xt + Kit.largeur("Taille", 11, true) + 4;
-        bouton(Bouton.Genre.PETIT, "−", xl, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() - 10));
-        bouton(Bouton.Genre.PETIT, "+", xl + 11 + 34, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() + 10));
+        barre.clear();
+        barre.add(bouton(Bouton.Genre.PETIT, "−", xl, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() - 10)));
+        barre.add(bouton(Bouton.Genre.PETIT, "+", xl + 11 + 34, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() + 10)));
         int xn = xl + 11 + 34 + 11 + 12, xnl = xn + Kit.largeur("Lignes", 11, true) + 4;
-        bouton(Bouton.Genre.PETIT, "−", xnl, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() - 1));
-        bouton(Bouton.Genre.PETIT, "+", xnl + 11 + 24, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() + 1));
+        barre.add(bouton(Bouton.Genre.PETIT, "−", xnl, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() - 1)));
+        barre.add(bouton(Bouton.Genre.PETIT, "+", xnl + 11 + 24, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() + 1)));
     }
 
     private List<Ligne> lignes() {
@@ -500,6 +501,16 @@ public class ChantierScreen extends Screen {
     }
 
     private static final int LIGNES_VISIBLES = 6;
+
+    /** Boutons « Liste à l'écran » : pendant qu'on les règle, l'écran s'efface pour voir la vraie liste. */
+    private final List<Bouton> barre = new ArrayList<>();
+    private int sourisX, sourisY;
+
+    /** Souris sur la ligne « Liste à l'écran » de l'onglet Matériaux. */
+    private boolean apercuListe(int mx, int my) {
+        if (onglet != Onglet.MATERIAUX || creation || config() == null) return false;
+        return mx >= x0 + G && mx < x0 + L - G - largeurBouton("Relire", 12) - 8 && my >= y0 + 214 && my < y0 + 241;
+    }
 
     private void dessinerMateriaux(GuiGraphicsExtractor g) {
         int x = x0, y = y0;
@@ -557,6 +568,16 @@ public class ChantierScreen extends Screen {
         }
         // Bandeau d'aide
         Kit.carte(g, x + G, y + 214, L - 2 * G, 27, false, theme);
+        ligneListe(g);
+        // Ce que veulent dire les colonnes
+        String aide = recolte ? "Les matières premières à aller chercher, moins ton stock et ce qui est déjà posé."
+                : "« En stock » = les coffres choisis + l'inventaire des membres. « Posés » = vus sur le terrain.";
+        Kit.ecrire(g, Kit.couper(aide, 10, false, L - 2 * G - 12), 10, false, x + G + 6, y + 206, theme.doux());
+    }
+
+    /** Textes de la ligne « Liste à l'écran » (taille, lignes). */
+    private void ligneListe(GuiGraphicsExtractor g) {
+        int x = x0, y = y0;
         Kit.ecrire(g, "LISTE À L'ÉCRAN", 10, true, x + G + 7, y + 226, theme.doux());
         int xt = G + 7 + Kit.largeur("LISTE À L'ÉCRAN", 10, true) + 10;
         Kit.ecrire(g, "Taille", 11, true, x + xt, y + 226, theme.texte());
@@ -565,10 +586,9 @@ public class ChantierScreen extends Screen {
         int xn = xl + 11 + 34 + 11 + 12, xnl = xn + Kit.largeur("Lignes", 11, true) + 4;
         Kit.ecrire(g, "Lignes", 11, true, x + xn, y + 226, theme.texte());
         Kit.ecrireCentre(g, String.valueOf(ReglagesClient.lignesListe()), 12, true, x + xnl + 11 + 12, y + 226, theme.texte());
-        // Ce que veulent dire les colonnes
-        String aide = recolte ? "Les matières premières à aller chercher, moins ton stock et ce qui est déjà posé."
-                : "« En stock » = les coffres choisis + l'inventaire des membres. « Posés » = vus sur le terrain.";
-        Kit.ecrire(g, Kit.couper(aide, 10, false, L - 2 * G - 12), 10, false, x + G + 6, y + 206, theme.doux());
+        if (!apercuListe(sourisX, sourisY)) {
+            Kit.ecrireDroite(g, "survole pour voir", 10, false, x + L - G - largeurBouton("Relire", 12) - 10, y + 226, theme.doux());
+        }
     }
 
     // ---------- Équipe ----------
@@ -1020,15 +1040,28 @@ public class ChantierScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        fondPlan(g, width, height);
         ConfigPayload c = config();
         if (creation) {
+            fondPlan(g, width, height);
             Kit.panneau(g, x0, y0, 260, 168, theme);
             fondChamp(g, 13, 50, 234, 21);
             super.extractRenderState(g, mouseX, mouseY, delta);
             dessinerCreation(g);
             return;
         }
+        sourisX = mouseX;
+        sourisY = mouseY;
+        if (apercuListe(mouseX, mouseY)) {
+            // Aperçu : seule la ligne de réglage reste, le jeu et la vraie liste se voient derrière
+            for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget a) a.visible = barre.contains(w);
+            Kit.plein(g, x0 + G, y0 + 214, L - 2 * G, 27, 0xF00A1626);
+            Kit.contour(g, x0 + G, y0 + 214, L - 2 * G, 27, 0x1FFFFFFF);
+            super.extractRenderState(g, mouseX, mouseY, delta);
+            ligneListe(g);
+            return;
+        }
+        for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget a) a.visible = true;
+        fondPlan(g, width, height);
         Kit.panneau(g, x0, y0, L, H, theme);
         Kit.separateur(g, x0, y0 + 33, L);
         int od = debutOnglets();
