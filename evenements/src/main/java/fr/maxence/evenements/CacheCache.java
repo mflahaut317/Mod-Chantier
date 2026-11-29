@@ -23,6 +23,18 @@ final class CacheCache {
     private static final String EQUIPE = "cachecache";
 
     private static Phase phase = Phase.AUCUNE;
+
+    // ---------- Soirée en plusieurs manches ----------
+    private static int manche = 1, manches = 1, attente = 0;
+    private static boolean carteHasard = false;
+    private static int secondesSoiree = 30, minutesSoiree = 5;
+    private static boolean blocsSoiree = false;
+    private static UUID premierTrouve;
+    private static String carteSuivante = "";
+    /** Points de la soirée et de la manche en cours (par pseudo). */
+    private static final java.util.Map<String, Integer> SCORES = new java.util.LinkedHashMap<>();
+    private static final java.util.Map<String, Integer> POINTS = new java.util.LinkedHashMap<>();
+    private static final int ENTRE_MANCHES = 10; // secondes d'écran de victoire avant la manche suivante
     private static final Set<UUID> CHERCHEURS = new LinkedHashSet<>();
     private static final Set<UUID> CACHES = new LinkedHashSet<>();
     private static int ticksRestants;
@@ -39,6 +51,46 @@ final class CacheCache {
         return blocs && enCours() && CACHES.contains(j.getUUID()) && Deguisement.choisir(serveur, j, pos);
     }
 
+    /** Soirée en plusieurs manches (carte tirée au hasard à chaque manche si demandé). */
+    static String soiree(MinecraftServer serveur, String nomChercheur, int secondesCache, int minutes, int nbManches,
+                         boolean hasard, boolean modeBlocs) {
+        if (enCours()) return "Une partie est déjà en cours (/cachecache stop pour l'arrêter).";
+        attente = 0;
+        SCORES.clear();
+        manche = 1;
+        manches = Math.max(1, Math.min(10, nbManches));
+        carteHasard = hasard;
+        secondesSoiree = secondesCache;
+        minutesSoiree = minutes;
+        blocsSoiree = modeBlocs;
+        if (hasard) {
+            String c = carteAuHasard(serveur);
+            if (c != null) Evenements.choisirCarte(serveur, c);
+        }
+        String erreur = lancer(serveur, nomChercheur, secondesCache, minutes, modeBlocs);
+        if (erreur != null) manches = 1;
+        return erreur;
+    }
+
+    /** Une carte de cache-cache au hasard, si possible différente de celle du moment. */
+    private static String carteAuHasard(MinecraftServer serveur) {
+        List<String> liste = new java.util.ArrayList<>();
+        for (String c : Etat.CARTES.keySet()) if (Etat.jeuDe(c).equals("cachecache")) liste.add(c);
+        if (liste.size() > 1) liste.remove(Etat.carteActive);
+        if (liste.isEmpty()) return null;
+        return liste.get(serveur.overworld().getRandom().nextInt(liste.size()));
+    }
+
+    /** Stop de l'organisateur : fin de la manche et de la soirée (podium). */
+    static void stop(MinecraftServer serveur) {
+        manches = manche;
+        if (enCours()) terminer(serveur, false);
+        else if (attente > 0) {
+            attente = 0;
+            podium(serveur);
+        }
+    }
+
     /** Lance une partie avec tous les joueurs présents dans le monde d'événement. Renvoie un message d'erreur, ou null. */
     static String lancer(MinecraftServer serveur, String nomChercheur, int secondesCache, int minutes, boolean modeBlocs) {
         if (enCours()) return "Une partie est déjà en cours (/cachecache stop pour l'arrêter).";
@@ -53,6 +105,9 @@ final class CacheCache {
         }
         CHERCHEURS.clear();
         CACHES.clear();
+        POINTS.clear();
+        premierTrouve = null;
+        for (ServerPlayer j : joueurs) POINTS.put(j.getScoreboardName(), 0);
         CHERCHEURS.add(chercheur.getUUID());
         for (ServerPlayer j : joueurs) if (j != chercheur) CACHES.add(j.getUUID());
 
@@ -108,6 +163,10 @@ final class CacheCache {
     }
 
     static void tick(MinecraftServer serveur) {
+        if (attente > 0 && !enCours()) {
+            if (--attente == 0) mancheSuivante(serveur);
+            return;
+        }
         if (!enCours()) return;
         if (blocs) Deguisement.tick(serveur);
         ticksRestants--;
@@ -166,6 +225,8 @@ final class CacheCache {
         if (phase != Phase.CHERCHE) return enCours();
         if (!CHERCHEURS.contains(attaquant.getUUID()) || !CACHES.remove(cible.getUUID())) return true;
         CHERCHEURS.add(cible.getUUID());
+        if (premierTrouve == null) premierTrouve = cible.getUUID(); // chercheur de la manche suivante
+        POINTS.merge(attaquant.getScoreboardName(), 1, Integer::sum);
         Deguisement.retirer(serveur, cible);
         Outils.commande(serveur, "effect clear " + cible.getScoreboardName() + " minecraft:glowing");
         List<ServerPlayer> joueurs = Etat.participants(serveur);
@@ -207,7 +268,90 @@ final class CacheCache {
             Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:blindness");
             Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:slowness");
         }
+        // Points de la manche : +3 par caché jamais trouvé, +1 par caché trouvé (déjà comptés)
+        java.util.Map<String, String> detail = new java.util.LinkedHashMap<>();
+        for (UUID id : CACHES) {
+            ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+            if (c == null) continue;
+            POINTS.merge(c.getScoreboardName(), 3, Integer::sum);
+            detail.put(c.getScoreboardName(), "jamais trouvé");
+        }
+        POINTS.forEach((nom, p) -> SCORES.merge(nom, p, Integer::sum));
+        String carte = Etat.carteActive;
         arreter(serveur);
+        feuxDArtifice(serveur, joueurs);
+        if (manche >= manches || Etat.participants(serveur).size() < 2) {
+            podium(serveur);
+            return;
+        }
+        // Résultat de la manche, puis la suivante dans 10 s
+        List<String> gagnants = new java.util.ArrayList<>();
+        if (chercheursGagnent) {
+            POINTS.entrySet().stream().filter(e -> e.getValue() > 0).sorted((a, b) -> b.getValue() - a.getValue())
+                    .forEach(e -> gagnants.add(e.getKey() + "|+" + e.getValue() + " pt" + (e.getValue() > 1 ? "s" : "")
+                            + "|" + e.getValue() + " trouvé" + (e.getValue() > 1 ? "s" : "")));
+        } else {
+            detail.forEach((nom, d) -> gagnants.add(nom + "|+" + POINTS.getOrDefault(nom, 3) + " pts|" + d));
+        }
+        carteSuivante = carteHasard ? carteAuHasard(serveur) : carte;
+        if (carteSuivante == null) carteSuivante = carte;
+        int restants = detail.size();
+        String sous = chercheursGagnent ? "Tout le monde a été trouvé"
+                : restants + " caché" + (restants > 1 ? "s" : "") + " jamais trouvé" + (restants > 1 ? "s" : "") + " en " + minutesSoiree + " min";
+        String suivant = "Manche " + (manche + 1) + " dans " + ENTRE_MANCHES + " s · "
+                + (carteHasard ? "carte tirée au hasard : " : "carte : ") + carteSuivante;
+        envoyerVictoire(serveur, new Paquets.Victoire("MANCHE " + manche + " / " + manches + " · " + carte.toUpperCase(java.util.Locale.ROOT),
+                chercheursGagnent ? "LES CHERCHEURS GAGNENT !" : "LES CACHÉS GAGNENT !", sous,
+                chercheursGagnent ? 0xFFE84D4D : 0xFF5BD16B, gagnants, classement(), suivant, false, ENTRE_MANCHES));
+        attente = ENTRE_MANCHES * 20;
+    }
+
+    private static void mancheSuivante(MinecraftServer serveur) {
+        manche++;
+        if (!carteSuivante.isEmpty() && Etat.CARTES.containsKey(carteSuivante)) Evenements.choisirCarte(serveur, carteSuivante);
+        ServerPlayer suivant = premierTrouve == null ? null : serveur.getPlayerList().getPlayer(premierTrouve);
+        String nom = suivant != null && Etat.participants(serveur).contains(suivant) ? suivant.getScoreboardName() : null;
+        String erreur = lancer(serveur, nom, secondesSoiree, minutesSoiree, blocsSoiree);
+        if (erreur != null) {
+            Outils.message(Etat.participants(serveur), "§6§l[Cache-cache] §r§c" + erreur);
+            podium(serveur);
+        }
+    }
+
+    /** Classement de la soirée, du meilleur au moins bon : « nom|total ». */
+    private static List<String> classement() {
+        List<String> l = new java.util.ArrayList<>();
+        SCORES.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> l.add(e.getKey() + "|" + e.getValue()));
+        return l;
+    }
+
+    /** Fin de soirée : podium pour tout le monde. */
+    private static void podium(MinecraftServer serveur) {
+        List<String> c = classement();
+        String gagnant = c.isEmpty() ? "Personne" : c.get(0).split("\\|")[0];
+        envoyerVictoire(serveur, new Paquets.Victoire(manches > 1 ? "FIN DES " + manches + " MANCHES" : "FIN DE LA PARTIE",
+                gagnant.toUpperCase(java.util.Locale.ROOT) + " GAGNE !", "", 0xFFF5C542, List.of(), c, "", true, 15));
+        manches = 1;
+        manche = 1;
+    }
+
+    private static void envoyerVictoire(MinecraftServer serveur, Paquets.Victoire v) {
+        for (ServerPlayer j : Etat.participants(serveur)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, v);
+    }
+
+    /** De vraies fusées en l'air (haut, pour ne blesser personne) autour de chaque joueur. */
+    private static void feuxDArtifice(MinecraftServer serveur, List<ServerPlayer> joueurs) {
+        int[] couleurs = {16106818, 6017387, 16735370, 8176895, 16777215};
+        var hasard = serveur.overworld().getRandom();
+        for (ServerPlayer j : joueurs) {
+            for (int i = 0; i < 3; i++) {
+                int c = couleurs[hasard.nextInt(couleurs.length)];
+                Outils.commande(serveur, String.format(java.util.Locale.ROOT,
+                        "execute at %s run summon minecraft:firework_rocket ~%d ~%d ~%d {LifeTime:%d,FireworksItem:{id:\"minecraft:firework_rocket\",count:1,"
+                                + "components:{\"minecraft:fireworks\":{flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;%d],has_twinkle:true,has_trail:true}]}}}}",
+                        j.getScoreboardName(), hasard.nextInt(13) - 6, 12 + hasard.nextInt(4), hasard.nextInt(13) - 6, 2 + hasard.nextInt(10), c));
+            }
+        }
     }
 
     /** Chercheur bloqué sur place pendant que les autres se cachent : vitesse et saut à zéro (ou remis par défaut). */

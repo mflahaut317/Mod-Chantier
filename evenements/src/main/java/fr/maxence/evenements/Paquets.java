@@ -64,6 +64,27 @@ public final class Paquets {
     }
 
     /** Serveur -> joueur : partie de Loup-Garou (joueurs : « nom|vivant|ROLE visible|votes »). */
+    /**
+     * Fin d'une manche de cache-cache (ou podium de fin de soirée) : gagnants « nom|points|détail »,
+     * classement « nom|total », texte de la manche suivante, durée d'affichage.
+     */
+    public record Victoire(String haut, String titre, String sousTitre, int couleur, List<String> gagnants,
+                           List<String> classement, String suivant, boolean finale, int secondes) implements CustomPacketPayload {
+        public static final Type<Victoire> TYPE = Paquets.type("victoire");
+        public static final StreamCodec<ByteBuf, Victoire> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Victoire::haut,
+                ByteBufCodecs.STRING_UTF8, Victoire::titre,
+                ByteBufCodecs.STRING_UTF8, Victoire::sousTitre,
+                ByteBufCodecs.INT, Victoire::couleur,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Victoire::gagnants,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Victoire::classement,
+                ByteBufCodecs.STRING_UTF8, Victoire::suivant,
+                ByteBufCodecs.BOOL, Victoire::finale,
+                ByteBufCodecs.INT, Victoire::secondes,
+                Victoire::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     public record Lg(String phase, int secondes, String titre, String sousTitre, String role, List<String> joueurs,
                      String info, String monVote, boolean aMoi, boolean ouvrir) implements CustomPacketPayload {
         public static final Type<Lg> TYPE = Paquets.type("loupgarou");

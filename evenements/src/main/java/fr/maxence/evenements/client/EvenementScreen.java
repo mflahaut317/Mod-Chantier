@@ -60,6 +60,9 @@ public class EvenementScreen extends Screen {
     private int secondes = 30, minutes = 5;
     /** Onglet Jeux : jeu affiché (« cachecache » ou « loupgarou », vide = pas encore choisi) et durée du débat. */
     private String jeuOnglet = "";
+    /** Cache-cache en plusieurs manches, carte tirée au hasard à chaque manche. */
+    private int manchesChoisies = 1;
+    private boolean carteHasard = false;
     private int debat = 90;
     private static final int ROUGE = 0xFFE84D4D;
     private static final Theme THEME_LG = new Theme(ROUGE, 0xFFFFFFFF, 0xD8161922, 0x10FFFFFF, 0x22FFFFFF, 0xFFFFFFFF,
@@ -585,9 +588,17 @@ public class EvenementScreen extends Screen {
                 List.of("Classique", "Blocs (Prop Hunt)"), blocs ? 1 : 0, i -> { blocs = i == 1; rebuildWidgets(); }).choisi(blocs);
         var cartes = Recu.cartes;
         List<String> liste = cartes.de("cachecache"); // onglet Jeux = cache-cache : ses cartes seulement
-        deroulant("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 90, lc, 28, liste,
-                liste.indexOf(cartes.active()), i -> commande("event carte choisir " + liste.get(i)))
+        List<String> choix = new ArrayList<>();
+        choix.add("Au hasard");
+        choix.addAll(liste);
+        deroulant("Carte", carteHasard ? "Au hasard" : cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 90, lc, 28, choix,
+                carteHasard ? 0 : liste.indexOf(cartes.active()) + 1, i -> {
+                    if (i == 0) { carteHasard = true; rebuildWidgets(); }
+                    else { carteHasard = false; commande("event carte choisir " + liste.get(i - 1)); }
+                })
                 .actif(!liste.isEmpty() && !e.jeuEnCours() && !e.lgEnCours());
+        petit("−", G + 6, 137, () -> { manchesChoisies = Math.max(1, manchesChoisies - 1); rebuildWidgets(); });
+        petit("+", G + 74, 137, () -> { manchesChoisies = Math.min(10, manchesChoisies + 1); rebuildWidgets(); });
         int xt = G + lc + 5;
         petit("−", xt + 6, 104, () -> { secondes = Math.max(5, secondes - 5); rebuildWidgets(); });
         petit("+", xt + 42, 104, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
@@ -595,8 +606,8 @@ public class EvenementScreen extends Screen {
         petit("+", xt + 106, 104, () -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
         nombre(xt + 18, 104, 23, 11, secondes, 11, " s", 5, 300, v -> secondes = v);
         nombre(xt + 76, 104, 29, 11, minutes, 11, " min", 1, 60, v -> minutes = v);
-        champ(G, 134, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
-        bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 134, 48, 16, b -> {
+        champ(G, 167, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
+        bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 167, 48, 16, b -> {
             String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
             if (n.isEmpty()) return;
             commande("event carte ajouter " + n);
@@ -604,7 +615,8 @@ public class EvenementScreen extends Screen {
         }).taille(11).actif(e.dedans());
         bouton(Bouton.Genre.PRINCIPAL, "Lancer la partie", G, 217, LG - 55, 23, b -> {
             String qui = chercheur == 0 ? "hasard" : noms.get(chercheur - 1);
-            commande("cachecache lancer " + qui + " " + secondes + " " + minutes + (blocs ? " blocs" : ""));
+            commande("cachecache soiree " + qui + " " + secondes + " " + minutes + " " + manchesChoisies + " "
+                    + (carteHasard ? "hasard" : "actuelle") + (blocs ? " blocs" : ""));
         }).actif(!e.jeuEnCours() && !e.lgEnCours() && noms.size() >= 2);
         bouton(Bouton.Genre.SECONDAIRE, "Arrêter", G + LG - 50, 217, 50, 23, b -> commande("cachecache stop")).actif(e.jeuEnCours());
     }
@@ -760,8 +772,10 @@ public class EvenementScreen extends Screen {
                     Kit.plein(g, x + XD + 7, y + BAS - 45, LD - 14, 38, Theme.alpha(ROUGE, 26));
                 } else {
                     Kit.carte(g, x + G + lc + 5, y + 90, lc, 28, false, theme);
-                    Kit.plein(g, x + G, y + 134, LG - 53, 16, 0x59000000);
-                    Kit.contour(g, x + G, y + 134, LG - 53, 16, 0x1AFFFFFF);
+                    Kit.carte(g, x + G, y + 123, lc, 28, manchesChoisies > 1, theme);
+                    Kit.carte(g, x + G + lc + 5, y + 123, lc, 28, false, theme);
+                    Kit.plein(g, x + G, y + 167, LG - 53, 16, 0x59000000);
+                    Kit.contour(g, x + G, y + 167, LG - 53, 16, 0x1AFFFFFF);
                     Kit.plein(g, x + XD + 7, y + BAS - 35, LD - 14, 28, Theme.alpha(theme.accent(), 26));
                 }
             }
@@ -874,7 +888,12 @@ public class EvenementScreen extends Screen {
         }
         if (e.jeuEnCours()) Kit.ecrire(g, "Partie en cours", 11, true, x + G + 150, y + 41, theme.accent());
         Kit.ecrire(g, "Temps", 11, false, xt + 6, y + 96, theme.doux());
-        Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 126, theme.doux());
+        Kit.ecrire(g, "Manches", 11, false, x + G + 6, y + 129, theme.doux());
+        Kit.ecrireCentre(g, manchesChoisies + (manchesChoisies > 1 ? " manches" : " manche"), 12, true, x + G + 48, y + 139, theme.texte());
+        Kit.ecrire(g, "Chercheur suivant", 11, false, xt + 6, y + 129, theme.doux());
+        Kit.ecrire(g, manchesChoisies > 1 ? "Le 1er trouvé de la manche" : "Une seule manche", 12, true, xt + 6, y + 139,
+                manchesChoisies > 1 ? theme.texte() : theme.doux());
+        Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 159, theme.doux());
         listeJoueurs(g, e, "prêt");
         String aide = e.participants().size() < 2 ? "Il faut au moins 2 joueurs dans le monde d'événement."
                 : blocs ? "Clic droit sur un bloc pour le copier. Accroupis-toi pour te figer."

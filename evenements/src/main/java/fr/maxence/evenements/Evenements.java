@@ -164,6 +164,7 @@ public class Evenements {
         r.playToClient(Paquets.Etat.TYPE, Paquets.Etat.CODEC, (p, c) -> Recu.etat(p));
         r.playToClient(Paquets.Cartes.TYPE, Paquets.Cartes.CODEC, (p, c) -> Recu.cartes(p));
         r.playToClient(Paquets.Lg.TYPE, Paquets.Lg.CODEC, (p, c) -> Recu.lg(p));
+        r.playToClient(Paquets.Victoire.TYPE, Paquets.Victoire.CODEC, (p, c) -> Recu.victoire(p));
         r.playToServer(Paquets.Action.TYPE, Paquets.Action.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer j) action(j, p.commande());
         });
@@ -633,9 +634,18 @@ public class Evenements {
                                                         .executes(ctx -> lancer(ctx, StringArgumentType.getString(ctx, "chercheur"),
                                                                 IntegerArgumentType.getInteger(ctx, "secondes"),
                                                                 IntegerArgumentType.getInteger(ctx, "minutes"), true)))))))
+                // Plusieurs manches : /cachecache soiree <chercheur|hasard> <s> <min> <manches> <hasard|actuelle> [blocs]
+                .then(Commands.literal("soiree")
+                        .then(Commands.argument("chercheur", StringArgumentType.word())
+                                .then(Commands.argument("secondes", IntegerArgumentType.integer(5, 300))
+                                        .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 60))
+                                                .then(Commands.argument("manches", IntegerArgumentType.integer(1, 10))
+                                                        .then(Commands.argument("carte", StringArgumentType.word())
+                                                                .executes(ctx -> soiree(ctx, false))
+                                                                .then(Commands.literal("blocs").executes(ctx -> soiree(ctx, true)))))))))
                 .then(Commands.literal("stop").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
-                    CacheCache.terminer(ctx.getSource().getServer(), false);
+                    CacheCache.stop(ctx.getSource().getServer());
                     return 1;
                 })));
     }
@@ -720,10 +730,21 @@ public class Evenements {
         return 1;
     }
 
+    private static int soiree(CommandContext<CommandSourceStack> ctx, boolean blocs) {
+        if (!organisateur(ctx)) return 0;
+        String chercheur = StringArgumentType.getString(ctx, "chercheur");
+        if ("hasard".equalsIgnoreCase(chercheur)) chercheur = null;
+        String erreur = CacheCache.soiree(ctx.getSource().getServer(), chercheur,
+                IntegerArgumentType.getInteger(ctx, "secondes"), IntegerArgumentType.getInteger(ctx, "minutes"),
+                IntegerArgumentType.getInteger(ctx, "manches"), "hasard".equalsIgnoreCase(StringArgumentType.getString(ctx, "carte")), blocs);
+        if (erreur != null) { dire(ctx, "§c" + erreur); return 0; }
+        return 1;
+    }
+
     private static int lancer(CommandContext<CommandSourceStack> ctx, String chercheur, int secondes, int minutes, boolean blocs) {
         if (!organisateur(ctx)) return 0;
         if ("hasard".equalsIgnoreCase(chercheur)) chercheur = null; // depuis l'écran : chercheur au hasard
-        String erreur = CacheCache.lancer(ctx.getSource().getServer(), chercheur, secondes, minutes, blocs);
+        String erreur = CacheCache.soiree(ctx.getSource().getServer(), chercheur, secondes, minutes, 1, false, blocs);
         if (erreur != null) {
             dire(ctx, "§c" + erreur);
             return 0;

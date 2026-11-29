@@ -9,6 +9,14 @@ public final class Recu {
     public static volatile boolean ouvrir;
     public static volatile Paquets.Cartes cartes = new Paquets.Cartes(java.util.List.of(), java.util.List.of(), "", "");
 
+    public static volatile Paquets.Victoire victoire;
+    public static volatile boolean ouvrirVictoire;
+
+    static void victoire(Paquets.Victoire v) {
+        victoire = v;
+        ouvrirVictoire = true;
+    }
+
     public static volatile Paquets.Lg lg;
     public static volatile boolean ouvrirLg;
 

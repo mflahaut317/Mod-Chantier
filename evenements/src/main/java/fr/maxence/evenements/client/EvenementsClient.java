@@ -67,6 +67,12 @@ public class EvenementsClient {
             if (lgEnCours()) mc.gui.setScreen(new LoupGarouScreen());
             else ouvrir();
         }
+        if (Recu.ouvrirVictoire && Recu.victoire != null) { // fin de manche / podium : par-dessus le jeu
+            Recu.ouvrirVictoire = false;
+            var ecran = mc.gui.screen();
+            if (ecran == null || ecran instanceof VictoireScreen || ecran instanceof EvenementScreen)
+                mc.gui.setScreen(new VictoireScreen(Recu.victoire));
+        }
         if (Recu.ouvrirLg) { // le maître du jeu ouvre l'écran du Loup-Garou (rôle, nuit, vote…)
             Recu.ouvrirLg = false;
             var ecran = mc.gui.screen();
