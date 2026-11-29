@@ -107,11 +107,10 @@ def hud():
         finir(im, f'sprites/hud/hotbar_offhand_{cote}.png')
     # Barre d'expérience
     im, d = toile(182, 5)
-    rect(d, 0, 0.5, 182, 4, 2, (0, 0, 0, 150), BLANC + (25,), 0.4)
+    rect(d, 0, 1.75, 182, 1.5, 0.75, (0, 0, 0, 150))
     finir(im, 'sprites/hud/experience_bar_background.png')
     im, d = toile(182, 5)
-    rect(d, 0, 0.5, 182, 4, 2, VERT + (255,))
-    rect(d, 0.5, 1, 181, 1.2, 0.6, (190, 255, 200, 120))
+    rect(d, 0, 1.75, 182, 1.5, 0.75, VERT + (255,))
     finir(im, 'sprites/hud/experience_bar_progress.png')
 
 

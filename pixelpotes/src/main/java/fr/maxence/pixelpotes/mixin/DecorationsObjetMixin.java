@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Chiffres et barre d'usure des objets (inventaire, barre d'objets, coffres) au style Pixel Potes :
- * quantité en Montserrat gras avec ombre, barre d'usure fine avec reflet sur fond sombre.
+ * quantité en Montserrat gras avec ombre, barre d'usure très fine sur fond sombre.
  */
 @Mixin(GuiGraphicsExtractor.class)
 public class DecorationsObjetMixin {
@@ -31,11 +31,14 @@ public class DecorationsObjetMixin {
     private void pixelpotes$usure(ItemStack objet, int x, int y, CallbackInfo ci) {
         if (!objet.isBarVisible()) return;
         GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
-        // fond sombre un peu plus large que la barre, coins adoucis (1 px de transparence aux extrémités)
-        g.fill(x + 2, y + 13, x + 15, y + 15, 0xCC0A0D12);
-        int l = Math.max(1, objet.getBarWidth());
-        g.fill(x + 2, y + 13, x + 2 + l, y + 15, 0xFF000000 | objet.getBarColor());
-        g.fill(x + 2, y + 13, x + 2 + l, y + 14, 0x40FFFFFF);
+        // barre fine : une demi-unité d'interface de haut (dessinée à l'échelle 1/2)
+        int l = Math.max(1, Math.round(objet.getBarWidth() * 2 * 12 / 13f));
+        g.pose().pushMatrix();
+        g.pose().translate(x + 2.5f, y + 14);
+        g.pose().scale(0.5f, 0.5f);
+        g.fill(0, 0, 24, 1, 0xB30A0D12);
+        g.fill(0, 0, l, 1, 0xFF000000 | objet.getBarColor());
+        g.pose().popMatrix();
         ci.cancel();
     }
 }
