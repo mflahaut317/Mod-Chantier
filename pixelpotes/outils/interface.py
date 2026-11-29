@@ -497,6 +497,32 @@ def symbole_fermer():
     im.resize((64, 64), Image.LANCZOS).save(p)
 
 
+def onglets_creatif():
+    """Onglets du mode créatif (26 x 32) : choisi = même verre que le panneau, collé à lui, liseré vert ;
+    autres = verre plus sombre, un peu plus courts. Haut et bas (bas = retourné). Curseur de défilement 12 x 15."""
+    PANNEAU = (17, 20, 28, 238)
+    for choisi in (True, False):
+        for i in range(1, 8):
+            im, d = toile(26, 32)
+            haut = 0 if choisi else 2
+            fond = PANNEAU if choisi else (10, 12, 17, 225)
+            # arrondi seulement en haut : on prolonge sous le bas
+            rect(d, 0.5, haut, 25, 32 - haut + 8, 6, fond, BLANC + (34 if choisi else 22,), 0.5)
+            if choisi:
+                rect(d, 5, haut + 1.2, 16, 1.6, 0.8, VERT + (255,))
+            dessus = im
+            finir(dessus, f'sprites/container/creative_inventory/tab_top_{"selected" if choisi else "unselected"}_{i}.png')
+            im, d = toile(26, 32)
+            rect(d, 0.5, -8, 25, 32 - haut + 8, 6, fond, BLANC + (34 if choisi else 22,), 0.5)
+            if choisi:
+                rect(d, 5, 32 - haut - 2.8, 16, 1.6, 0.8, VERT + (255,))
+            finir(im, f'sprites/container/creative_inventory/tab_bottom_{"selected" if choisi else "unselected"}_{i}.png')
+    for nom, c in (('scroller', (225, 230, 236, 255)), ('scroller_disabled', (90, 96, 108, 255))):
+        im, d = toile(12, 15)
+        rect(d, 1, 0.5, 10, 14, 4, c)
+        finir(im, f'sprites/container/creative_inventory/{nom}.png')
+
+
 if __name__ == '__main__':
     hud()
     nourriture()
@@ -504,6 +530,7 @@ if __name__ == '__main__':
     widgets()
     fonds()
     poubelle()
+    onglets_creatif()
     symbole_fermer()
     if VANILLA:
         coeurs()
