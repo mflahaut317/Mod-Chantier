@@ -96,9 +96,22 @@ final class Deguisement {
         if (b == null || b.boite != cible) return false;
         var vise = j.pick(Math.max(4.5, j.blockInteractionRange()), 1f, false);
         if (vise instanceof net.minecraft.world.phys.BlockHitResult bloc && vise.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
-            choisir(serveur, j, bloc.getBlockPos());
+            if (ouvrable(j.level().getBlockState(bloc.getBlockPos()))) {
+                // la boîte cachait une porte : on l'ouvre comme un clic normal
+                j.gameMode.useItemOn(j, j.level(), j.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, bloc);
+            } else {
+                choisir(serveur, j, bloc.getBlockPos());
+            }
         }
         return true;
+    }
+
+    /** Blocs qu'on ouvre ou actionne : un caché s'en sert au lieu de s'y déguiser. */
+    private static boolean ouvrable(BlockState etat) {
+        var bloc = etat.getBlock();
+        return bloc instanceof net.minecraft.world.level.block.DoorBlock || bloc instanceof net.minecraft.world.level.block.TrapDoorBlock
+                || bloc instanceof net.minecraft.world.level.block.FenceGateBlock || bloc instanceof net.minecraft.world.level.block.ButtonBlock
+                || bloc instanceof net.minecraft.world.level.block.LeverBlock;
     }
 
     /** Clic droit sur un bloc : le caché prend son apparence. Renvoie vrai si le clic a été utilisé. */
@@ -106,6 +119,12 @@ final class Deguisement {
         Bloc b = BLOCS.get(j.getUUID());
         if (b == null) return false;
         BlockState etat = j.level().getBlockState(pos);
+        if (ouvrable(etat)) return false; // portes, trappes, portillons, boutons, leviers : on s'en sert normalement
+        if (etat.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)
+                || etat.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART)) {
+            j.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cTrop grand : choisis un bloc d'une seule case"), true);
+            return true;
+        }
         if (etat.isAir() || etat.equals(b.etat)) return true;
         b.etat = etat;
         if (b.entite != null && !b.entite.isRemoved()) {
