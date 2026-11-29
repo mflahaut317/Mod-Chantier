@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Remet une zone du monde (des chunks) telle qu'elle était dans une sauvegarde, sans toucher au reste.
 
-  python3 restaurer-zone.py <sauvegarde.tar.gz> <x1> <z1> <x2> <z2> [marge_en_chunks]
+  python3 restaurer-zone.py <sauvegarde.tar.gz> <x1> <z1> <x2> <z2> [marge_en_chunks] [--entites]
 
-x1 z1 x2 z2 : deux coins de la zone en coordonnées de blocs (F3). Seulement les blocs (dossier region/
-du monde principal) ; les animaux et objets posés (entities/) restent comme maintenant.
+x1 z1 x2 z2 : deux coins de la zone en coordonnées de blocs (F3). Par défaut seulement les blocs ;
+avec --entites, seulement les animaux, montures et objets au sol de la zone (dossier entities/),
+remis comme dans la sauvegarde (ceux présents maintenant dans la zone sont remplacés, pas doublés).
 LE SERVEUR DOIT ÊTRE ARRÊTÉ. Les fichiers remplacés sont gardés à côté en « .avant-restauration ».
 """
 import os
@@ -20,6 +21,8 @@ DOSSIERS = ['dimensions/minecraft/overworld/region', 'region']
 
 
 def dossier_region():
+    if ENTITES:
+        return dossier_entites()
     for d in DOSSIERS:
         if os.path.isdir(os.path.join(MONDE, d)):
             return d
@@ -39,6 +42,16 @@ def lire_chunks(octets):
         longueur = struct.unpack('>I', octets[decalage:decalage + 4])[0]
         chunks[i] = octets[decalage:decalage + 4 + longueur]
     return chunks
+
+
+ENTITES = '--entites' in sys.argv
+
+
+def dossier_entites():
+    for d in ('dimensions/minecraft/overworld/entities', 'entities'):
+        if os.path.isdir(os.path.join(MONDE, d)):
+            return d
+    sys.exit(f'Dossier des entités introuvable dans {MONDE}.')
 
 
 def horodatages_de(octets, chunks):
@@ -67,12 +80,13 @@ def ecrire(chemin, chunks, horodatages):
 
 
 def main():
-    if len(sys.argv) < 6:
+    args = [a for a in sys.argv[1:] if a != '--entites']
+    if len(args) < 5:
         print(__doc__)
         sys.exit(1)
-    archive = sys.argv[1]
-    x1, z1, x2, z2 = (int(float(v)) for v in sys.argv[2:6])
-    marge = int(sys.argv[6]) if len(sys.argv) > 6 else 1
+    archive = args[0]
+    x1, z1, x2, z2 = (int(float(v)) for v in args[1:5])
+    marge = int(args[5]) if len(args) > 5 else 1
     cx1, cx2 = min(x1, x2) // 16 - marge, max(x1, x2) // 16 + marge
     cz1, cz2 = min(z1, z2) // 16 - marge, max(z1, z2) // 16 + marge
     print(f'Zone remise : blocs X {cx1 * 16} à {cx2 * 16 + 15}, Z {cz1 * 16} à {cz2 * 16 + 15}')
@@ -81,7 +95,7 @@ def main():
         for cz in range(cz1, cz2 + 1):
             par_region.setdefault((cx >> 5, cz >> 5), []).append((cx & 31) + (cz & 31) * 32)
     relatif = dossier_region()
-    print('Régions du monde :', os.path.join(MONDE, relatif))
+    print(('Entités' if ENTITES else 'Régions') + ' du monde :', os.path.join(MONDE, relatif))
     with tarfile.open(archive) as tar:
         membres = tar.getmembers()
         for (rx, rz), index in par_region.items():
