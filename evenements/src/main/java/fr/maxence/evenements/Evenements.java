@@ -47,6 +47,17 @@ public class Evenements {
     public static final Logger LOGGER = LogUtils.getLogger();
     public static final ResourceKey<Level> ARENE =
             ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath(MODID, "arene"));
+    /** Les mondes d'événement : l'arène et les mondes des cartes (evenements:*), jamais la survie. */
+    public static boolean estMonde(ResourceKey<Level> dimension) {
+        return dimension.identifier().getNamespace().equals(MODID);
+    }
+
+    /** Monde de la carte choisie (l'arène par défaut). */
+    static ResourceKey<Level> mondeActif() {
+        Identifier id = Identifier.tryParse(Etat.spawnMonde);
+        return id == null ? ARENE : ResourceKey.create(Registries.DIMENSION, id);
+    }
+
     /** Étiquette posée sur les joueurs en événement (pour viser « tous les joueurs de l'événement » dans les commandes). */
     static final String TAG = "evenement";
 
@@ -66,7 +77,10 @@ public class Evenements {
     public Evenements(net.neoforged.bus.api.IEventBus modBus) {
         modBus.addListener(Evenements::reseau);
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> commandes(e.getDispatcher()));
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> Etat.charger(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
+            Etat.charger(e.getServer());
+            Etat.cartesIntegrees(e.getServer());
+        });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> CacheCache.arreter(e.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             CacheCache.tick(e.getServer());
@@ -75,30 +89,30 @@ public class Evenements {
 
         // Dans le monde d'événement personne ne prend de dégâts (pas de mort, pas d'objets perdus)
         NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent e) -> {
-            if (e.getEntity().level().dimension() == ARENE && e.getEntity() instanceof ServerPlayer) e.setCanceled(true);
+            if (Evenements.estMonde(e.getEntity().level().dimension()) && e.getEntity() instanceof ServerPlayer) e.setCanceled(true);
         });
         // Un coup entre joueurs dans le monde d'événement = action de jeu (trouvé au cache-cache…)
         NeoForge.EVENT_BUS.addListener((AttackEntityEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer attaquant && e.getTarget() instanceof ServerPlayer cible
-                    && attaquant.level().dimension() == ARENE) {
+                    && Evenements.estMonde(attaquant.level().dimension())) {
                 CacheCache.touche(attaquant.level().getServer(), attaquant, cible);
                 e.setCanceled(true);
             }
         });
         // Cache-cache « blocs » : clic droit sur un bloc = se déguiser en ce bloc (sans poser ni ouvrir quoi que ce soit)
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
-            if (e.getEntity() instanceof ServerPlayer j && j.level().dimension() == ARENE
+            if (e.getEntity() instanceof ServerPlayer j && Evenements.estMonde(j.level().dimension())
                     && CacheCache.choisirBloc(j.level().getServer(), j, e.getPos())) {
                 e.setCanceled(true);
             }
         });
         // Pas de monstres dans le monde d'événement
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
-            if (e.getLevel().dimension() == ARENE && e.getEntity() instanceof Enemy) e.setCanceled(true);
+            if (Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy) e.setCanceled(true);
         });
         // Ni animaux ni monstres qui apparaissent tout seuls (chevaux de la plaine…) : seuls ceux posés à la main restent
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent e) -> {
-            if (e.getLevel().getLevel().dimension() != ARENE) return;
+            if (!Evenements.estMonde(e.getLevel().getLevel().dimension())) return;
             var raison = e.getSpawnType();
             if (raison == net.minecraft.world.entity.EntitySpawnReason.NATURAL
                     || raison == net.minecraft.world.entity.EntitySpawnReason.CHUNK_GENERATION) {
@@ -116,7 +130,7 @@ public class Evenements {
         });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer j)) return;
-            boolean dedans = j.level().dimension() == ARENE;
+            boolean dedans = Evenements.estMonde(j.level().dimension());
             if (dedans) j.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
             if (ouvert && !Etat.enEvenement(j.level().getServer(), j)) j.sendSystemMessage(invitation());
         });
@@ -138,7 +152,7 @@ public class Evenements {
         MinecraftServer s = j.level().getServer();
         java.util.List<String> noms = new java.util.ArrayList<>();
         for (ServerPlayer p : Etat.participants(s)) noms.add(p.getScoreboardName());
-        boolean dedans = j.level().dimension() == ARENE && Etat.enEvenement(s, j);
+        boolean dedans = Evenements.estMonde(j.level().dimension()) && Etat.enEvenement(s, j);
         String programme = new com.google.gson.Gson().toJson(Programme.aVenir(s));
         java.util.List<String> enLigne = new java.util.ArrayList<>();
         for (ServerPlayer p : s.getPlayerList().getPlayers()) if (p != j) enLigne.add(p.getScoreboardName());
@@ -168,13 +182,14 @@ public class Evenements {
         Etat.spawnY = c[1];
         Etat.spawnZ = c[2];
         Etat.spawnYaw = (float) c[3];
+        Etat.spawnMonde = Etat.CARTES_MONDE.getOrDefault(nom, MODID + ":arene");
         Etat.sauver(serveur);
         for (ServerPlayer p : serveur.getPlayerList().getPlayers()) if (estAide(p) || Etat.estOrganisateur(p)) envoyerEtat(p, false);
     }
 
     static void versApparition(MinecraftServer serveur, ServerPlayer joueur) {
-        Outils.commande(serveur, String.format(Locale.ROOT, "execute in %s:arene run tp %s %.3f %.3f %.3f %.1f 0",
-                MODID, joueur.getScoreboardName(), Etat.spawnX, Etat.spawnY, Etat.spawnZ, Etat.spawnYaw));
+        Outils.commande(serveur, String.format(Locale.ROOT, "execute in %s run tp %s %.3f %.3f %.3f %.1f 0",
+                Etat.spawnMonde, joueur.getScoreboardName(), Etat.spawnX, Etat.spawnY, Etat.spawnZ, Etat.spawnYaw));
     }
 
     private static void rejoindre(MinecraftServer serveur, ServerPlayer joueur) {
@@ -192,7 +207,7 @@ public class Evenements {
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7Tes affaires de survie sont à l'abri. ")
                 .append(Component.literal("§e[Revenir en survie]").withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand("/event quitter")))));
         for (ServerPlayer j : serveur.getPlayerList().getPlayers()) {
-            if (j != joueur && j.level().dimension() == ARENE) j.sendSystemMessage(Component.literal("§6[Événement] §e" + nom + " §7est arrivé."));
+            if (j != joueur && Evenements.estMonde(j.level().dimension())) j.sendSystemMessage(Component.literal("§6[Événement] §e" + nom + " §7est arrivé."));
         }
     }
 
@@ -268,7 +283,7 @@ public class Evenements {
                         dire(ctx, "§7Tu n'es pas en événement.");
                         return 0;
                     }
-                    if (j.level().dimension() != ARENE) {
+                    if (!Evenements.estMonde(j.level().dimension())) {
                         // Ses affaires sont encore de côté : on le ramène d'abord, pour ne rien écraser
                         versApparition(s, j);
                         dire(ctx, "§7Retour au monde d'événement… refais /event quitter dans un instant.");
@@ -352,12 +367,13 @@ public class Evenements {
                                         dire(ctx, "§cRéservé aux organisateurs et à leurs invités.");
                                         return 0;
                                     }
-                                    if (j == null || j.level().dimension() != ARENE) {
+                                    if (j == null || !Evenements.estMonde(j.level().dimension())) {
                                         dire(ctx, "§cVa d'abord dans le monde d'événement, à l'endroit où les joueurs doivent apparaître.");
                                         return 0;
                                     }
                                     String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
                                     Etat.CARTES.put(nom, new double[]{j.getX(), j.getY(), j.getZ(), j.getYRot()});
+                                    Etat.CARTES_MONDE.put(nom, j.level().dimension().identifier().toString());
                                     choisirCarte(ctx.getSource().getServer(), nom);
                                     dire(ctx, "§aCarte §e" + nom + " §aenregistrée : les joueurs apparaîtront ici.");
                                     return 1;
@@ -389,6 +405,7 @@ public class Evenements {
                                 .executes(ctx -> {
                                     if (!organisateur(ctx)) return 0;
                                     String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+                                    Etat.CARTES_MONDE.remove(nom);
                                     if (Etat.CARTES.remove(nom) == null) {
                                         dire(ctx, "§cCarte inconnue : " + nom);
                                         return 0;
@@ -401,7 +418,10 @@ public class Evenements {
                 .then(Commands.literal("nettoyer").executes(ctx -> {
                     // Retire tout sauf les joueurs, UNIQUEMENT dans le monde d'événement (jamais la survie)
                     if (!organisateur(ctx)) return 0;
-                    var niveau = ctx.getSource().getServer().getLevel(ARENE);
+                    // Le monde d'événement où se trouve l'organisateur, sinon celui de la carte choisie
+                    ServerPlayer o = joueur(ctx);
+                    var niveau = ctx.getSource().getServer().getLevel(o != null && estMonde(o.level().dimension())
+                            ? o.level().dimension() : mondeActif());
                     if (niveau == null) return 0;
                     int n = 0;
                     for (var en : niveau.getAllEntities()) {
@@ -415,7 +435,7 @@ public class Evenements {
                 .then(Commands.literal("spawn").executes(ctx -> {
                     if (!organisateur(ctx)) return 0;
                     ServerPlayer j = joueur(ctx);
-                    if (j == null || j.level().dimension() != ARENE) {
+                    if (j == null || !Evenements.estMonde(j.level().dimension())) {
                         dire(ctx, "§cVa d'abord dans le monde d'événement (/event rejoindre).");
                         return 0;
                     }
@@ -433,7 +453,7 @@ public class Evenements {
                         dire(ctx, "§cRéservé aux organisateurs et à leurs invités.");
                         return 0;
                     }
-                    if (j == null || j.level().dimension() != ARENE) {
+                    if (j == null || !Evenements.estMonde(j.level().dimension())) {
                         dire(ctx, "§cVa d'abord dans le monde d'événement (/event rejoindre).");
                         return 0;
                     }

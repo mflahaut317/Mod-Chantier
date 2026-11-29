@@ -37,6 +37,31 @@ final class Etat {
     /** Cartes du monde d'événement : nom -> {x, y, z, yaw}. La carte active donne le point d'apparition. */
     static final java.util.LinkedHashMap<String, double[]> CARTES = new java.util.LinkedHashMap<>();
     static String carteActive = "";
+    /** Monde de chaque carte (evenements:arene par défaut) et monde du point d'apparition actuel. */
+    static final java.util.Map<String, String> CARTES_MONDE = new java.util.HashMap<>();
+    static String spawnMonde = Evenements.MODID + ":arene";
+
+    /**
+     * Cartes fournies avec le mod, chacune dans son propre monde (data/evenements/dimension/<monde>.json) :
+     * ajoutées toutes seules dès que le monde est installé sur le serveur (par maj-serveur.sh).
+     */
+    private static final String[][] INTEGREES = {
+            {"manoir", "hideseek", "-188.5", "32", "71.5", "-90"}, // Ultimate Multiplayer Hide & Seek
+    };
+
+    static void cartesIntegrees(MinecraftServer serveur) {
+        boolean change = false;
+        for (String[] c : INTEGREES) {
+            java.nio.file.Path region = serveur.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                    .resolve("dimensions").resolve(Evenements.MODID).resolve(c[1]).resolve("region");
+            if (!Files.isDirectory(region) || CARTES.containsKey(c[0])) continue;
+            CARTES.put(c[0], new double[]{Double.parseDouble(c[2]), Double.parseDouble(c[3]), Double.parseDouble(c[4]), Double.parseDouble(c[5])});
+            CARTES_MONDE.put(c[0], Evenements.MODID + ":" + c[1]);
+            change = true;
+            Evenements.LOGGER.info("Carte « {} » ajoutée (monde {})", c[0], c[1]);
+        }
+        if (change) sauver(serveur);
+    }
     static final Set<String> ORGANISATEURS = new LinkedHashSet<>();
 
     private static Path dossier(MinecraftServer serveur) {
@@ -75,6 +100,11 @@ final class Etat {
                 Evenements.LOGGER.warn("Carte illisible : {}", cle);
             }
         }
+        CARTES_MONDE.clear();
+        for (String cle : p.stringPropertyNames()) {
+            if (cle.startsWith("carte_monde.")) CARTES_MONDE.put(cle.substring(12), p.getProperty(cle));
+        }
+        spawnMonde = p.getProperty("spawn_monde", Evenements.MODID + ":arene");
         carteActive = p.getProperty("carte_active", "");
         if (!CARTES.containsKey(carteActive)) carteActive = "";
         for (String n : p.getProperty("organisateurs", "").split(",")) {
@@ -91,6 +121,8 @@ final class Etat {
         p.setProperty("organisateurs", String.join(",", ORGANISATEURS));
         p.setProperty("carte_active", carteActive);
         CARTES.forEach((nom, c) -> p.setProperty("carte." + nom, c[0] + "," + c[1] + "," + c[2] + "," + c[3]));
+        CARTES_MONDE.forEach((nom, m) -> p.setProperty("carte_monde." + nom, m));
+        p.setProperty("spawn_monde", spawnMonde);
         try {
             Files.createDirectories(dossier(serveur));
             try (var out = Files.newBufferedWriter(dossier(serveur).resolve("reglages.properties"))) {
@@ -115,7 +147,7 @@ final class Etat {
     static List<ServerPlayer> participants(MinecraftServer serveur) {
         List<ServerPlayer> liste = new ArrayList<>();
         for (ServerPlayer j : serveur.getPlayerList().getPlayers()) {
-            if (j.level().dimension() == Evenements.ARENE && enEvenement(serveur, j)) liste.add(j);
+            if (Evenements.estMonde(j.level().dimension()) && enEvenement(serveur, j)) liste.add(j);
         }
         return liste;
     }

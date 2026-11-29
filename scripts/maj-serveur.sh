@@ -113,6 +113,23 @@ for MOD in "${MODS[@]}"; do rm -f "$SERVEUR"/mods/"${MOD%%:*}"-*.jar; done
 # packwiz.json = mémoire de l'installateur. Sans elle, il revérifie tous les fichiers et remet ceux qui manquent.
 rm -f "$SERVEUR/packwiz.json"
 
+# 4b. Mondes des cartes d'événement (installés une seule fois, serveur arrêté) : depuis le dossier cartes/ du dépôt
+NIVEAU=$(grep -E '^level-name=' "$SERVEUR/server.properties" 2>/dev/null | cut -d= -f2- || true)
+NIVEAU=${NIVEAU:-world}
+for CARTE in hideseek; do
+    DEST="$SERVEUR/$NIVEAU/dimensions/evenements/$CARTE"
+    if [ ! -d "$DEST/region" ]; then
+        echo "Installation de la carte « $CARTE »…"
+        mkdir -p "$DEST"
+        if curl -fsSL "https://raw.githubusercontent.com/$DEPOT/main/cartes/$CARTE.tar.gz?t=$(date +%s)" | tar xz -C "$DEST"; then
+            echo "Carte « $CARTE » installée."
+        else
+            rm -rf "$DEST/region"
+            echo "Carte « $CARTE » : téléchargement raté, réessaie plus tard (~/maj-serveur.sh --forcer)."
+        fi
+    fi
+done
+
 # 5. Redémarrage
 sudo systemctl daemon-reload
 sudo systemctl restart minecraft
