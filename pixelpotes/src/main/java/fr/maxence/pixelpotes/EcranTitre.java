@@ -16,7 +16,6 @@ import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
@@ -27,16 +26,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.network.EventLoopGroupHolder;
 
 /**
- * Écran titre Pixel Potes (maquette VaTitreC) : barre d'icônes à gauche (Serveur, Solo, Options, Quitter),
- * grand titre avec l'état du serveur et les boutons « JOUER » / « Monde solo » en bas à gauche,
- * dernière nouveauté du site en haut à droite. Remplace l'écran titre de Minecraft.
+ * Écran titre Pixel Potes (maquette VaTitreB) : logo en haut à gauche, barre de verre en bas avec l'état du serveur,
+ * « JOUER », « Monde solo », « Options » et « Quitter », dernière nouveauté du site en haut à droite. Remplace l'écran titre de Minecraft.
  */
 public class EcranTitre extends Screen {
     private static final Identifier FOND = Identifier.fromNamespaceAndPath(PixelPotes.MODID, "textures/gui/titre/fond.png");
     private static final Identifier LOGO = Identifier.fromNamespaceAndPath(PixelPotes.MODID, "textures/gui/titre/logo.png");
     private static final String NOUVEAUTES = "https://mflahaut317.github.io/pixel-potes/nouveautes.json";
-    private static final int BARRE = 39, ICONE = 22;
-    private static final String[][] ICONES = {{"serveur", "Serveur"}, {"solo", "Solo"}, {"options", "Options"}, {"fermer", "Quitter"}};
+    /** Barre de verre en bas : bloc d'infos (largeur) puis JOUER, Monde solo, Options, Quitter. */
+    private static final int INFO = 85, LARGEUR_BARRE = 9 + INFO + 9 + 100 + 9 + 60 + 9 + 50 + 9 + 50 + 9, HAUTEUR_BARRE = 42;
 
     /** Dernière nouveauté du site (chargée une fois par lancement du jeu). */
     private static volatile String[] nouveaute = null;
@@ -46,6 +44,7 @@ public class EcranTitre extends Screen {
     private final ServerStatusPinger pinger = new ServerStatusPinger();
     private ServerData serveur;
     private boolean pingLance = false;
+    private long debutPing;
 
     public EcranTitre() {
         super(Component.literal("Pixel Potes"));
@@ -54,15 +53,31 @@ public class EcranTitre extends Screen {
     @Override
     protected void init() {
         serveur = trouverServeur();
-        int bas = height - 25 - 28;
-        addRenderableWidget(new Bouton(59, bas, 120, 28, "JOUER", Bouton.Genre.PRINCIPAL, theme, this::jouer)).taille(15);
-        addRenderableWidget(new Bouton(59 + 125, bas, 75, 28, "Monde solo", Bouton.Genre.SECONDAIRE, theme, this::solo)).taille(13);
+        int y = barreY() + 8;
+        int x = barreX() + 9 + INFO + 9;
+        addRenderableWidget(new Bouton(x, y, 100, 26, "JOUER", Bouton.Genre.PRINCIPAL, theme, this::jouer)).taille(15);
+        x += 109;
+        addRenderableWidget(new Bouton(x, y, 60, 26, "Monde solo", Bouton.Genre.SECONDAIRE, theme, this::solo)).taille(13);
+        x += 69;
+        addRenderableWidget(new Bouton(x, y, 50, 26, "Options", Bouton.Genre.SECONDAIRE, theme,
+                () -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options)))).taille(13);
+        x += 59;
+        addRenderableWidget(new Bouton(x, y, 50, 26, "Quitter", Bouton.Genre.SECONDAIRE, theme, minecraft::stop)).taille(13);
+        int lg = Kit.largeur("Guide du serveur", 12, true) + 16;
+        addRenderableWidget(new Bouton(20, 45, lg, 16, "Guide du serveur", Bouton.Genre.SECONDAIRE, theme,
+                () -> minecraft.gui.setScreen(new GuideScreen(this)))).taille(12);
         if (serveur != null && !pingLance) {
             pingLance = true;
             ServerData s = serveur;
+            debutPing = System.currentTimeMillis();
+            s.setState(ServerData.State.PINGING);
+            Runnable reponse = () -> {
+                if (s.players != null) s.setState(s.protocol == net.minecraft.SharedConstants.getProtocolVersion()
+                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
+            };
             Thread t = new Thread(() -> {
                 try {
-                    pinger.pingServer(s, () -> { }, () -> { }, EventLoopGroupHolder.remote(false));
+                    pinger.pingServer(s, reponse, reponse, EventLoopGroupHolder.remote(minecraft.options.useNativeTransport()));
                 } catch (Exception e) {
                     s.setState(ServerData.State.UNREACHABLE);
                 }
@@ -129,33 +144,12 @@ public class EcranTitre extends Screen {
         return false;
     }
 
-    private int iconeY(int i) {
-        return i == ICONES.length - 1 ? height - 43 : 42 + 36 * i;
+    private int barreX() {
+        return (width - LARGEUR_BARRE) / 2;
     }
 
-    private int iconeSous(double mx, double my) {
-        for (int i = 0; i < ICONES.length; i++) {
-            int y = iconeY(i);
-            if (mx >= (BARRE - ICONE) / 2.0 && mx < (BARRE + ICONE) / 2.0 && my >= y && my < y + ICONE + 9) return i;
-        }
-        return -1;
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent clic, boolean double_) {
-        int i = iconeSous(clic.x(), clic.y());
-        if (i >= 0) {
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
-            switch (i) {
-                case 1 -> solo();
-                case 2 -> minecraft.gui.setScreen(new OptionsScreen(this, minecraft.options));
-                case 3 -> minecraft.stop();
-                default -> { }
-            }
-            return true;
-        }
-        return super.mouseClicked(clic, double_);
+    private int barreY() {
+        return height - 18 - HAUTEUR_BARRE;
     }
 
     @Override
@@ -163,55 +157,45 @@ public class EcranTitre extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        // Fond : la photo couvre tout l'écran (recadrée), assombrie à gauche pour le texte
+        // Fond : la photo couvre tout l'écran (recadrée), assombrie vers le bas pour la barre
         float ratio = Math.max(width / 1280f, height / 720f);
         int lu = Math.round(width / ratio), hv = Math.round(height / ratio);
         g.blit(RenderPipelines.GUI_TEXTURED, FOND, 0, 0, (1280 - lu) / 2f, (720 - hv) / 2f, width, height, lu, hv, 1280, 720);
-        for (int x = 0; x < width; x += 4) {
-            float t = Math.min(1f, x / (width * 0.6f));
-            int a = Math.round(179 - (179 - 77) * t);
-            if (x > width * 0.6f) a = Math.round(77 - (77 - 38) * Math.min(1f, (x - width * 0.6f) / (width * 0.4f)));
-            g.fill(x, 0, Math.min(width, x + 4), height, a << 24 | 0x05070A);
+        int debut = Math.round(height * 0.4f);
+        for (int y = debut; y < height; y += 2) {
+            int a = Math.round(217 * (y - debut) / (float) (height - debut));
+            g.fill(0, y, width, Math.min(height, y + 2), a << 24 | 0x05070A);
         }
-        // Barre d'icônes
-        g.fill(0, 0, BARRE, height, 0xEB0A0C11);
-        g.fill(BARRE - 1, 0, BARRE, height, 0x14FFFFFF);
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, (BARRE - ICONE) / 2, 9, 0f, 0f, ICONE, ICONE, 128, 128, 128, 128);
-        int survol = iconeSous(mouseX, mouseY);
-        for (int i = 0; i < ICONES.length; i++) {
-            int x = (BARRE - ICONE) / 2, y = iconeY(i);
-            boolean actif = i == 0, sur = i == survol;
-            int couleur = actif ? theme.accent() : sur ? 0xFFE6E8EC : 0xFF8A8F9C;
-            Kit.plein(g, x, y, ICONE, ICONE, actif ? Theme.alpha(theme.accent(), 41) : sur ? 0x1AFFFFFF : 0x0DFFFFFF);
-            if (actif) Kit.contour(g, x, y, ICONE, ICONE, theme.accent());
-            Kit.symbole(g, ICONES[i][0], x + 5, y + 5, 12, couleur);
-            Kit.ecrireCentre(g, ICONES[i][1], 10, true, BARRE / 2, y + ICONE + 3, couleur);
-        }
-        // Titre et état du serveur
-        int bas = height - 25 - 28;
-        g.pose().pushMatrix();
-        g.pose().translate(59, bas - 15 - 9 - 6 - 26);
-        g.pose().scale(46f / 30f, 46f / 30f);
-        Kit.ecrire(g, "Pixel Potes", 30, true, 0, 0, 0xFFFFFFFF);
-        g.pose().popMatrix();
+        // Logo et nom en haut à gauche
+        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, 20, 17, 0f, 0f, 22, 22, 128, 128, 128, 128);
+        Kit.ecrireMilieu(g, "PIXEL POTES", 24, true, 48, 17, 22, 0xFFFFFFFF);
+        // Barre de verre en bas
+        int bx = barreX(), by = barreY();
+        Kit.plein(g, bx, by, LARGEUR_BARRE, HAUTEUR_BARRE, 0xD10E1118);
+        Kit.contour(g, bx, by, LARGEUR_BARRE, HAUTEUR_BARRE, 0x1AFFFFFF);
+        Kit.ecrire(g, "Survie entre potes", 15, true, bx + 9, by + 12, 0xFFFFFFFF);
         String etat;
         int point;
+        boolean attente = System.currentTimeMillis() - debutPing < 10_000;
         ServerData.State s = serveur == null ? ServerData.State.UNREACHABLE : serveur.state();
         if (s == ServerData.State.SUCCESSFUL) {
             int n = serveur.players == null ? 0 : serveur.players.online();
             etat = "En ligne · " + n + (n > 1 ? " joueurs" : " joueur");
             point = theme.accent();
-        } else if (s == ServerData.State.UNREACHABLE || s == ServerData.State.INCOMPATIBLE) {
-            etat = s == ServerData.State.INCOMPATIBLE ? "Version différente du serveur" : "Serveur hors ligne";
-            point = 0xFFE84D4D;
-        } else {
-            etat = "Connexion au serveur…";
+        } else if (s == ServerData.State.INCOMPATIBLE) {
+            etat = "Version différente";
+            point = 0xFFF5C542;
+        } else if (s == ServerData.State.PINGING && attente) {
+            etat = "Connexion…";
             point = 0xFF8A8F9C;
+        } else {
+            etat = "Hors ligne";
+            point = 0xFFE84D4D;
         }
-        int ye = bas - 15 - 9;
-        Kit.halo(g, 59, ye + 2, 5, 5, Theme.alpha(point, 60));
-        Kit.rond(g, 59, ye + 2, 5, point);
-        Kit.ecrire(g, etat, 13, true, 59 + 9, ye + 1, 0xFFC9D6E3);
+        int ye = by + 25;
+        Kit.halo(g, bx + 9, ye, 5, 5, Theme.alpha(point, 60));
+        Kit.rond(g, bx + 9, ye, 5, point);
+        Kit.ecrire(g, etat, 13, true, bx + 18, ye - 1, 0xFFC9D6E3);
         // Dernière nouveauté
         String[] n = nouveaute;
         if (n != null) {
@@ -228,7 +212,7 @@ public class EcranTitre extends Screen {
             yy += 3;
             for (int i = 0; i < nx; i++, yy += 7) g.text(Kit.police(), lignesTexte.get(i), x + 7, yy - Kit.decalage(12), 0xFF8A8F9C, false);
         }
-        Kit.ecrireDroite(g, "Pixel Potes " + version(), 11, true, width - 10, height - 10, 0x8CFFFFFF);
+        Kit.ecrireDroite(g, "Pixel Potes " + version(), 11, true, width - 8, height - 8, 0x66FFFFFF);
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
 

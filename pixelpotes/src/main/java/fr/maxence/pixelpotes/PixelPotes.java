@@ -11,31 +11,23 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /**
- * Pixel Potes (côté joueur) : statut Discord pendant la partie ; quand on quitte le serveur (bouton « Se déconnecter »), le jeu se ferme
- * au lieu de revenir aux menus. Après une déconnexion forcée (serveur coupé, expulsion), l'écran d'erreur
- * reste affiché pour qu'on puisse le lire.
+ * Pixel Potes (côté joueur) : statut Discord pendant la partie, écran titre Pixel Potes. En quittant le serveur,
+ * on revient à l'écran titre (le jeu ne se ferme plus : chacun profite des menus et de l'interface).
  */
 @Mod(value = PixelPotes.MODID, dist = Dist.CLIENT)
 @EventBusSubscriber(modid = PixelPotes.MODID, value = Dist.CLIENT)
 public class PixelPotes {
     public static final String MODID = "pixelpotes";
 
-    private static boolean enPartie = false;
     private static boolean iconeFaite = false;
 
-    /** Réglé par le launcher (config/pixelpotes.properties) : faux quand la connexion automatique est désactivée. */
-    private static boolean fermerEnPartant = true;
+    /** Le guide s'ouvre tout seul à la première connexion au serveur (une seule fois par installation). */
+    private static final java.nio.file.Path GUIDE_VU = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("pixelpotes-guide-vu.txt");
+    private static boolean guideAOuvrir = false;
+
 
     public PixelPotes() {
         Discord.demarrer();
-        try (var in = java.nio.file.Files.newBufferedReader(
-                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("pixelpotes.properties"))) {
-            java.util.Properties p = new java.util.Properties();
-            p.load(in);
-            fermerEnPartant = !"false".equalsIgnoreCase(p.getProperty("fermer_en_quittant_le_serveur", "true").trim());
-        } catch (Exception ignored) {
-            // pas de fichier : comportement par défaut (le jeu se ferme en quittant le serveur)
-        }
     }
 
     /**
@@ -53,7 +45,7 @@ public class PixelPotes {
 
     @SubscribeEvent
     static void onConnexion(ClientPlayerNetworkEvent.LoggingIn event) {
-        enPartie = true;
+        guideAOuvrir = !java.nio.file.Files.exists(GUIDE_VU);
         Discord.enPartie = true;
         Discord.debutPartie = System.currentTimeMillis() / 1000;
     }
@@ -72,6 +64,15 @@ public class PixelPotes {
             Icone.appliquer();
         }
         Minecraft mc = Minecraft.getInstance();
+        if (guideAOuvrir && mc.player != null && mc.gui.screen() == null && mc.player.tickCount > 40) {
+            guideAOuvrir = false;
+            mc.gui.setScreen(new GuideScreen(null));
+            try {
+                java.nio.file.Files.writeString(GUIDE_VU, "Guide du serveur déjà vu : il ne s'ouvre plus tout seul.\n");
+            } catch (java.io.IOException ignored) {
+                // tant pis : il se rouvrira à la prochaine connexion
+            }
+        }
         if (mc.player == null || mc.player.tickCount % 100 != 0) return;
         var connexion = mc.getConnection();
         if (connexion != null) Discord.joueurs = connexion.getOnlinePlayers().size();
@@ -79,13 +80,15 @@ public class PixelPotes {
 
     @SubscribeEvent
     static void onEcran(ScreenEvent.Opening event) {
-        if (enPartie && fermerEnPartant
-                && (event.getNewScreen() instanceof TitleScreen || event.getNewScreen() instanceof JoinMultiplayerScreen)) {
-            enPartie = false;
-            Minecraft.getInstance().stop();
-            return;
-        }
-        // Écran titre de Minecraft remplacé par celui de Pixel Potes (maquette VaTitreC)
+        // Écran titre de Minecraft remplacé par celui de Pixel Potes (maquette VaTitreB)
         if (event.getNewScreen() instanceof TitleScreen) event.setNewScreen(new EcranTitre());
+    }
+
+    /** Bouton « Guide » sur le bord gauche de l'inventaire, sous Chantier, Journal et Événement. */
+    @SubscribeEvent
+    static void onInventaire(ScreenEvent.Init.Post event) {
+        if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen ecran)) return;
+        event.addListener(new fr.maxence.pixelpotes.ui.Bouton(4, ecran.height / 2 + 62, 70, 20, "Guide", fr.maxence.pixelpotes.ui.Bouton.Genre.LATERAL,
+                fr.maxence.pixelpotes.ui.Theme.DEFAUT, () -> Minecraft.getInstance().gui.setScreen(new GuideScreen(ecran))));
     }
 }
