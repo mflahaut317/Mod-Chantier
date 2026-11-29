@@ -17,7 +17,7 @@ public final class Equivalences {
 
     private static final Set<Block> TERRE = Set.of(Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.FARMLAND, Blocks.DIRT_PATH,
             Blocks.PODZOL, Blocks.MYCELIUM);
-    private static final Set<Item> TERRE_OBJETS = Set.of(Items.GRASS_BLOCK, Items.DIRT_PATH, Items.PODZOL, Items.MYCELIUM);
+    private static final Set<Item> TERRE_OBJETS = Set.of(Items.GRASS_BLOCK, Items.FARMLAND, Items.DIRT_PATH, Items.PODZOL, Items.MYCELIUM);
 
     /** L'objet à compter dans la liste pour cet objet. */
     public static Item objet(Item item) {
