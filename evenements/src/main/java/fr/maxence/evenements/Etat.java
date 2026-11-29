@@ -46,7 +46,13 @@ final class Etat {
      * ajoutées toutes seules dès que le monde est installé sur le serveur (par maj-serveur.sh).
      */
     private static final String[][] INTEGREES = {
-            {"manoir", "hideseek", "-188.5", "32", "71.5", "-90"}, // Ultimate Multiplayer Hide & Seek
+            // Ultimate Multiplayer Hide & Seek : 6 cartes dans le même monde (départ des cachés de chaque carte)
+            {"nether", "hideseek", "-188.5", "32", "71.5", "-90"},
+            {"end", "hideseek", "-179.5", "48", "71.5", "-90"},
+            {"ciel", "hideseek", "-187.5", "68", "80.5", "-145"},
+            {"terre_geante", "hideseek", "-189.5", "90", "70.5", "-90"},
+            {"neon_city", "hideseek", "-176.5", "32", "31.5", "0"},
+            {"quartier", "hideseek", "-176.5", "51", "49.5", "-180"},
     };
 
     static void cartesIntegrees(MinecraftServer serveur) {
