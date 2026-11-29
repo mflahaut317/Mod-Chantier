@@ -34,6 +34,8 @@ final class Deguisement {
         BlockState etat;
         BlockPos fige; // case où le bloc est figé, ou null s'il suit le joueur
         boolean accroupiAvant; // pour repérer le moment où il s'accroupit (interrupteur)
+        double avantX, avantY, avantZ; // position au tick précédent
+        int immobile; // ticks sans bouger : au bout d'1 s le bloc se cale tout seul sur la grille
     }
 
     private static final Map<UUID, Bloc> BLOCS = new HashMap<>();
@@ -78,6 +80,20 @@ final class Deguisement {
             if (e.getValue().boite == cible) return serveur.getPlayerList().getPlayer(e.getKey());
         }
         return null;
+    }
+
+    /**
+     * Clic droit sur sa propre boîte de touche (elle entoure le joueur et cache souvent le bloc visé) :
+     * on cherche le bloc réellement visé, en ignorant les entités, et on prend son apparence.
+     */
+    static boolean choisirDepuisBoite(MinecraftServer serveur, ServerPlayer j, net.minecraft.world.entity.Entity cible) {
+        Bloc b = BLOCS.get(j.getUUID());
+        if (b == null || b.boite != cible) return false;
+        var vise = j.pick(Math.max(4.5, j.blockInteractionRange()), 1f, false);
+        if (vise instanceof net.minecraft.world.phys.BlockHitResult bloc && vise.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            choisir(serveur, j, bloc.getBlockPos());
+        }
+        return true;
     }
 
     /** Clic droit sur un bloc : le caché prend son apparence. Renvoie vrai si le clic a été utilisé. */
@@ -135,9 +151,14 @@ final class Deguisement {
             if (b.fige != null && j.distanceToSqr(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5) > 0.0025) {
                 j.teleportTo(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5);
             }
-            double x = b.fige != null ? b.fige.getX() : j.getX() - 0.5;
-            double y = b.fige != null ? b.fige.getY() : j.getY();
-            double z = b.fige != null ? b.fige.getZ() : j.getZ() - 0.5;
+            // Immobile depuis 1 s : le bloc se cale sur la case du joueur (plus de bloc à cheval sur ses voisins)
+            boolean bouge = Math.abs(j.getX() - b.avantX) + Math.abs(j.getY() - b.avantY) + Math.abs(j.getZ() - b.avantZ) > 0.01;
+            b.avantX = j.getX(); b.avantY = j.getY(); b.avantZ = j.getZ();
+            b.immobile = bouge ? 0 : Math.min(b.immobile + 1, 1000);
+            BlockPos cale = b.fige != null ? b.fige : b.immobile >= 20 && j.onGround() ? j.blockPosition() : null;
+            double x = cale != null ? cale.getX() : j.getX() - 0.5;
+            double y = cale != null ? cale.getY() : j.getY();
+            double z = cale != null ? cale.getZ() : j.getZ() - 0.5;
             if (b.entite.getX() != x || b.entite.getY() != y || b.entite.getZ() != z) b.entite.setPos(x, y, z);
             if (b.boite.getX() != x + 0.5 || b.boite.getY() != y || b.boite.getZ() != z + 0.5) b.boite.setPos(x + 0.5, y, z + 0.5);
         }

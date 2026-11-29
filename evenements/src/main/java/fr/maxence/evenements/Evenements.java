@@ -132,6 +132,14 @@ public class Evenements {
                 e.setCanceled(true);
             }
         });
+        // … y compris quand le clic tombe sur sa propre boîte de touche (elle entoure le joueur)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract e) -> {
+            if (e.getEntity() instanceof ServerPlayer j && Evenements.estMonde(j.level().dimension())
+                    && e.getTarget() instanceof net.minecraft.world.entity.Interaction
+                    && CacheCache.choisirBlocDepuisBoite(j.level().getServer(), j, e.getTarget())) {
+                e.setCanceled(true);
+            }
+        });
         // Pas de monstres dans le monde d'événement
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
             if (Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy) e.setCanceled(true);

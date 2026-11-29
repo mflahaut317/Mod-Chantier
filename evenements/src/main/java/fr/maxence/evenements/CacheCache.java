@@ -46,6 +46,11 @@ final class CacheCache {
         return phase != Phase.AUCUNE;
     }
 
+    /** Clic droit sur sa propre boîte de bloc : on prend l'apparence du bloc visé derrière. */
+    static boolean choisirBlocDepuisBoite(MinecraftServer serveur, ServerPlayer j, net.minecraft.world.entity.Entity boite) {
+        return blocs && enCours() && CACHES.contains(j.getUUID()) && Deguisement.choisirDepuisBoite(serveur, j, boite);
+    }
+
     /** Clic droit sur un bloc pendant une partie « blocs » : le caché prend son apparence. */
     static boolean choisirBloc(MinecraftServer serveur, ServerPlayer j, net.minecraft.core.BlockPos pos) {
         return blocs && enCours() && CACHES.contains(j.getUUID()) && Deguisement.choisir(serveur, j, pos);
