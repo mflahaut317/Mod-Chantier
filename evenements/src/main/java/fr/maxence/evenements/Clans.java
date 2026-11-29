@@ -61,8 +61,8 @@ final class Clans {
 
     /** Appels à Open Parties and Claims (classe chargée seulement si le mod est là). */
     private static final class Lien {
-        private static xaero.pac.common.server.player.config.api.IPlayerConfigAPI config(MinecraftServer s, UUID id) {
-            return xaero.pac.common.server.api.OpenPACServerAPI.get(s).getPlayerConfigs().getLoadedConfig(id);
+        private static xaero.pac.common.server.player.config.api.v2.IPlayerConfigAPI config(MinecraftServer s, UUID id) {
+            return xaero.pac.common.server.api.OpenPACServerAPI.get(s).getPlayerConfigManager().getLoadedConfig(id);
         }
 
         static String lire(MinecraftServer s, UUID id) {
