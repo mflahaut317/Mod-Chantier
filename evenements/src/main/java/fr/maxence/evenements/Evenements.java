@@ -150,7 +150,7 @@ public class Evenements {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (!(e.getEntity() instanceof ServerPlayer j)) return;
             boolean dedans = Evenements.estMonde(j.level().dimension());
-            if (dedans) j.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
+            if (dedans) cartesEquitables(j, true);
             if (ouvert && !Etat.enEvenement(j.level().getServer(), j)) j.sendSystemMessage(invitation());
         });
     }
@@ -223,7 +223,7 @@ public class Evenements {
         Outils.commande(serveur, "tag " + nom + " add " + TAG);
         Outils.commande(serveur, "effect clear " + nom);
         Outils.commande(serveur, "effect give " + nom + " minecraft:saturation infinite 0 true");
-        joueur.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
+        cartesEquitables(joueur, true);
         Outils.titre(joueur, "§6Événement", annonce.isEmpty() ? "§7Bienvenue !" : "§7" + annonce);
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7Tes affaires de survie sont à l'abri. ")
                 .append(Component.literal("§e[Revenir en survie]").withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand("/event quitter")))));
@@ -240,14 +240,32 @@ public class Evenements {
         Outils.commande(serveur, "gamemode survival " + nom);
         Etat.rendre(serveur, joueur);
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7De retour en survie, avec toutes tes affaires."));
-        joueur.sendSystemMessage(Component.literal(XAERO_NORMAL));
+        cartesEquitables(joueur, false);
     }
 
     // Codes lus par Xaero's Minimap / World Map dans le chat (invisibles) : pas de radar ni de mode grotte
     // pendant l'événement (sinon on voit les cachés sur la minimap), puis retour à la normale.
     // + « nominimap » : la minimap disparaît complètement pendant l'événement
-    static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o§n§o§m§i§n§i§m§a§p";
+    // Chaque code dans son propre message (Xaero ne lit qu'un code par message).
+    static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o";
+    static final String XAERO_SANS_MINIMAP = "§n§o§m§i§n§i§m§a§p";
     static final String XAERO_NORMAL = "§r§e§s§e§t§x§a§e§r§o";
+
+    /**
+     * En événement : minimap Xaero coupée (plus de radar ni de joueurs suivis) et le joueur disparaît
+     * de la barre de repérage du jeu (le point coloré sur la barre d'XP), pour que les cachés restent cachés.
+     */
+    static void cartesEquitables(ServerPlayer j, boolean evenement) {
+        String nom = j.getScoreboardName();
+        if (evenement) {
+            j.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
+            j.sendSystemMessage(Component.literal(XAERO_SANS_MINIMAP));
+            Outils.commande(j.level().getServer(), "attribute " + nom + " minecraft:waypoint_transmit_range base set 0");
+        } else {
+            j.sendSystemMessage(Component.literal(XAERO_NORMAL));
+            Outils.commande(j.level().getServer(), "attribute " + nom + " minecraft:waypoint_transmit_range base reset");
+        }
+    }
 
     private static Component invitation() {
         return Component.literal("§6§l[Événement] §r§e" + (annonce.isEmpty() ? "Un événement commence !" : annonce) + " ")
