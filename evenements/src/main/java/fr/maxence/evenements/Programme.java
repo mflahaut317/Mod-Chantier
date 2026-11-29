@@ -40,6 +40,8 @@ import java.util.regex.Pattern;
  *   token=github_pat_…        (jeton « fine-grained » limité au dépôt, droit Contents en écriture)
  *   depot=mflahaut317/pixel-potes
  *   chemin=site/evenements.json
+ *   discord_webhook=https://discord.com/api/webhooks/…   (facultatif : salon #événements, rappel 15 min avant et
+ *                                                          « ça commence » à l'heure ; jamais pour un titre contenant « test »)
  */
 final class Programme {
     private Programme() {}
@@ -257,11 +259,48 @@ final class Programme {
             if (maintenant.isAfter(debut.minusMinutes(15)) && maintenant.isBefore(debut) && RAPPELS.add(cle)) {
                 serveur.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
                         "§6§l[Événement] §r§e« " + s.titre() + " » §7commence dans 15 minutes !"), false);
+                discord(serveur, "⏰ La soirée **« " + s.titre() + " »** commence dans 15 minutes ! Prépare-toi.", s);
             }
             if (!maintenant.isBefore(debut) && maintenant.isBefore(debut.plusHours(3)) && OUVERTES.add(cle)) {
                 Evenements.ouvrirSoiree(serveur, s);
+                // Pas d'annonce si le serveur redémarre en pleine soirée (seulement dans les 10 premières minutes)
+                if (maintenant.isBefore(debut.plusMinutes(10))) {
+                    discord(serveur, "🎉 @everyone La soirée **« " + s.titre() + " »** commence ! Ouvre le launcher et clique sur "
+                            + "« Rejoindre l'événement ».", s);
+                }
             }
         }
+    }
+
+    /** Message dans le salon #événements du Discord (webhook de github.properties), en tâche de fond. */
+    static void discord(MinecraftServer serveur, String texte, Soiree s) {
+        if (s.titre().toLowerCase().contains("test")) return;
+        Properties p = new Properties();
+        try (var in = Files.newBufferedReader(serveur.getWorldPath(LevelResource.ROOT).resolve("evenements").resolve("github.properties"))) {
+            p.load(in);
+        } catch (IOException e) {
+            return;
+        }
+        String webhook = p.getProperty("discord_webhook", "").trim();
+        if (!webhook.startsWith("https://")) return;
+        JsonObject corps = new JsonObject();
+        corps.addProperty("username", "Pixel Potes");
+        corps.addProperty("content", texte);
+        JsonObject mentions = new JsonObject();
+        com.google.gson.JsonArray types = new com.google.gson.JsonArray();
+        types.add("everyone");
+        mentions.add("parse", types);
+        corps.add("allowed_mentions", mentions);
+        Thread.ofVirtual().start(() -> {
+            try {
+                HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(webhook))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(corps.toString())).build(), HttpResponse.BodyHandlers.ofString());
+                if (r.statusCode() / 100 != 2) Evenements.LOGGER.warn("Discord a refusé le message ({}) : {}", r.statusCode(), r.body());
+            } catch (Exception e) {
+                Evenements.LOGGER.warn("Message Discord impossible", e);
+            }
+        });
     }
 
     /** Lit « cle=valeur;cle=valeur ». */
