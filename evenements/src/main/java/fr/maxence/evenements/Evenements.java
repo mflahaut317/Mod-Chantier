@@ -80,6 +80,13 @@ public class Evenements {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
             Etat.charger(e.getServer());
             Etat.cartesIntegrees(e.getServer());
+            // Mondes d'événement : toujours en plein jour (leur propre horloge, arrêtée à midi)
+            e.getServer().registryAccess().lookupOrThrow(Registries.WORLD_CLOCK)
+                    .get(ResourceKey.create(Registries.WORLD_CLOCK, Identifier.fromNamespaceAndPath(MODID, "jour")))
+                    .ifPresent(h -> {
+                        e.getServer().clockManager().setTotalTicks(h, 6000);
+                        e.getServer().clockManager().setPaused(h, true);
+                    });
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> CacheCache.arreter(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) -> {

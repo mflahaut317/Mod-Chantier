@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:overworld",
+  "type": "evenements:evenement",
   "generator": {
     "type": "minecraft:flat",
     "settings": {
