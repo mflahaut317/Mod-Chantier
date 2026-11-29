@@ -89,11 +89,13 @@ public class Evenements {
                     });
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> CacheCache.arreter(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> LoupGarou.arreter(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) -> {
             if (e.getEntity() instanceof ServerPlayer j) Teleporteurs.tick(j);
         });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             CacheCache.tick(e.getServer());
+            LoupGarou.tick(e.getServer());
             if (e.getServer().getTickCount() % 400 == 0) Programme.verifierHoraires(e.getServer());
         });
 
@@ -159,6 +161,7 @@ public class Evenements {
         var r = event.registrar("1").optional();
         r.playToClient(Paquets.Etat.TYPE, Paquets.Etat.CODEC, (p, c) -> Recu.etat(p));
         r.playToClient(Paquets.Cartes.TYPE, Paquets.Cartes.CODEC, (p, c) -> Recu.cartes(p));
+        r.playToClient(Paquets.Lg.TYPE, Paquets.Lg.CODEC, (p, c) -> Recu.lg(p));
         r.playToServer(Paquets.Action.TYPE, Paquets.Action.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer j) action(j, p.commande());
         });
@@ -181,7 +184,7 @@ public class Evenements {
     /** Un bouton de l'écran : on exécute la commande correspondante au nom du joueur (mêmes vérifications). */
     private static void action(ServerPlayer j, String commande) {
         MinecraftServer s = j.level().getServer();
-        if (commande.startsWith("event ") || commande.startsWith("cachecache ")) {
+        if (commande.startsWith("event ") || commande.startsWith("cachecache ") || commande.startsWith("lg ")) {
             s.getCommands().performPrefixedCommand(j.createCommandSourceStack(), commande);
         }
         envoyerEtat(j, false);
@@ -253,6 +256,26 @@ public class Evenements {
 
     private static ServerPlayer joueur(CommandContext<CommandSourceStack> ctx) {
         return ctx.getSource().getPlayer();
+    }
+
+    private static int lancerLg(CommandContext<CommandSourceStack> ctx, int debat) {
+        if (!organisateur(ctx)) return 0;
+        String erreur = LoupGarou.lancer(ctx.getSource().getServer(), debat);
+        if (erreur != null) { dire(ctx, "§c" + erreur); return 0; }
+        return 1;
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> actionLg(String action, boolean cible) {
+        var b = Commands.literal(action);
+        com.mojang.brigadier.Command<CommandSourceStack> faire = ctx -> {
+            ServerPlayer j = joueur(ctx);
+            if (j == null) return 0;
+            String nom = cible ? StringArgumentType.getString(ctx, "joueur") : null;
+            String erreur = LoupGarou.agir(ctx.getSource().getServer(), j, action, nom);
+            if (erreur != null) { dire(ctx, "§c" + erreur); return 0; }
+            return 1;
+        };
+        return cible ? b.then(Commands.argument("joueur", StringArgumentType.word()).executes(faire)) : b.executes(faire);
     }
 
     /** Organisateur (liste gérée depuis la console) ou la console elle-même. */
@@ -509,6 +532,20 @@ public class Evenements {
                                     + " Organisateurs : " + String.join(", ", Etat.ORGANISATEURS));
                             return 1;
                         }))));
+
+        // Loup-Garou : /lg lancer [secondes de débat], /lg stop ; actions des joueurs depuis l'écran
+        d.register(Commands.literal("lg")
+                .then(Commands.literal("lancer")
+                        .executes(ctx -> lancerLg(ctx, 90))
+                        .then(Commands.argument("debat", IntegerArgumentType.integer(30, 600))
+                                .executes(ctx -> lancerLg(ctx, IntegerArgumentType.getInteger(ctx, "debat")))))
+                .then(Commands.literal("stop").executes(ctx -> {
+                    if (!organisateur(ctx)) return 0;
+                    LoupGarou.arreter(ctx.getSource().getServer());
+                    return 1;
+                }))
+                .then(actionLg("vote", true)).then(actionLg("sonder", true)).then(actionLg("tuer", true))
+                .then(actionLg("tirer", true)).then(actionLg("sauver", false)).then(actionLg("fini", false)));
 
         d.register(Commands.literal("cachecache")
                 .then(Commands.literal("lancer")

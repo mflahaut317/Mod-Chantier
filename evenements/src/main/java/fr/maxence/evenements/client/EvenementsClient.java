@@ -34,6 +34,22 @@ public class EvenementsClient {
         event.register(OUVRIR);
     }
 
+    static boolean lgEnCours() {
+        return Recu.lg != null && !Recu.lg.phase().equals("AUCUNE");
+    }
+
+    /** Pendant le Loup-Garou, écran fermé : le bandeau du maître du jeu et le minuteur restent en haut de l'écran. */
+    @SubscribeEvent
+    static void onHud(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!lgEnCours() || mc.gui.screen() instanceof LoupGarouScreen) return;
+        var g = event.getGuiGraphics();
+        int l = g.guiWidth();
+        fr.maxence.pixelpotes.ui.Kit.plein(g, l / 2 - 150, 4, 300, 60, 0x8C05060F);
+        LoupGarouScreen.bandeau(g, Recu.lg, l);
+        if (Recu.lg.aMoi()) fr.maxence.pixelpotes.ui.Kit.ecrireCentre(g, "À toi de jouer : appuie sur F7", 11, true, l / 2, 70, LoupGarouScreen.ROUGE);
+    }
+
     static void envoyer(String commande) {
         ClientPacketDistributor.sendToServer(new Paquets.Action(commande));
     }
@@ -46,7 +62,16 @@ public class EvenementsClient {
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        while (OUVRIR.consumeClick()) if (mc.player != null) ouvrir();
+        while (OUVRIR.consumeClick()) {
+            if (mc.player == null) continue;
+            if (lgEnCours()) mc.gui.setScreen(new LoupGarouScreen());
+            else ouvrir();
+        }
+        if (Recu.ouvrirLg) { // le maître du jeu ouvre l'écran du Loup-Garou (rôle, nuit, vote…)
+            Recu.ouvrirLg = false;
+            var ecran = mc.gui.screen();
+            if (ecran == null || ecran instanceof LoupGarouScreen || ecran instanceof EvenementScreen) mc.gui.setScreen(new LoupGarouScreen());
+        }
         rejoindreDepuisLeLauncher(mc);
         if (Recu.ouvrir) { // commande /event
             Recu.ouvrir = false;

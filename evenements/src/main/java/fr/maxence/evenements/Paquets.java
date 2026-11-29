@@ -52,4 +52,23 @@ public final class Paquets {
                 Cartes::new);
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
+
+    /** Serveur -> joueur : partie de Loup-Garou (joueurs : « nom|vivant|ROLE visible|votes »). */
+    public record Lg(String phase, int secondes, String titre, String sousTitre, String role, List<String> joueurs,
+                     String info, String monVote, boolean aMoi, boolean ouvrir) implements CustomPacketPayload {
+        public static final Type<Lg> TYPE = Paquets.type("loupgarou");
+        public static final StreamCodec<ByteBuf, Lg> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Lg::phase,
+                ByteBufCodecs.VAR_INT, Lg::secondes,
+                ByteBufCodecs.STRING_UTF8, Lg::titre,
+                ByteBufCodecs.STRING_UTF8, Lg::sousTitre,
+                ByteBufCodecs.STRING_UTF8, Lg::role,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Lg::joueurs,
+                ByteBufCodecs.STRING_UTF8, Lg::info,
+                ByteBufCodecs.STRING_UTF8, Lg::monVote,
+                ByteBufCodecs.BOOL, Lg::aMoi,
+                ByteBufCodecs.BOOL, Lg::ouvrir,
+                Lg::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }

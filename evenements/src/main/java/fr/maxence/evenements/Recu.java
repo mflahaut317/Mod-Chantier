@@ -9,6 +9,15 @@ public final class Recu {
     public static volatile boolean ouvrir;
     public static volatile Paquets.Cartes cartes = new Paquets.Cartes(java.util.List.of(), "", "");
 
+    public static volatile Paquets.Lg lg;
+    public static volatile boolean ouvrirLg;
+
+    static void lg(Paquets.Lg p) {
+        lg = p;
+        version++;
+        if (p.ouvrir()) ouvrirLg = true;
+    }
+
     static void cartes(Paquets.Cartes c) {
         cartes = c;
         version++;
