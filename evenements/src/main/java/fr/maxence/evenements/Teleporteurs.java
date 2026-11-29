@@ -50,8 +50,19 @@ final class Teleporteurs {
 
     private static final Map<UUID, Long> ATTENTE = new HashMap<>();
 
+    /** Joueurs à qui on a donné la vision nocturne (les cartes sont fermées et sans lumière, comme dans la map d'origine). */
+    private static final java.util.Set<UUID> VISION = new java.util.HashSet<>();
+
     static void tick(ServerPlayer j) {
-        if (!j.level().dimension().identifier().toString().equals(Evenements.MODID + ":hideseek")) return;
+        boolean ici = j.level().dimension().identifier().toString().equals(Evenements.MODID + ":hideseek");
+        if (ici && !j.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION)) {
+            j.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION,
+                    net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION, 0, false, false));
+            VISION.add(j.getUUID());
+        } else if (!ici && VISION.remove(j.getUUID())) {
+            j.removeEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        }
+        if (!ici) return;
         long maintenant = j.level().getGameTime();
         Long fin = ATTENTE.get(j.getUUID());
         if (fin != null && maintenant < fin) return;
