@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import fr.maxence.pixelpotes.ui.Kit;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -114,25 +115,44 @@ public class Durabilite {
         int largeur = mc.getWindow().getGuiScaledWidth();
         int hauteur = mc.getWindow().getGuiScaledHeight();
 
-        // Colonne à droite de la barre d'objets, de bas en haut
-        int x = largeur / 2 + 91 + 8;
-        int y = hauteur - 19;
+        // Colonne à droite de la barre d'objets, de bas en haut : une étiquette par objet abîmé (maquette DuHud)
+        int x = largeur / 2 + 91 + 6;
+        int y = hauteur - 20;
         for (EquipmentSlot emplacement : EMPLACEMENTS) {
             ItemStack pile = joueur.getItemBySlot(emplacement);
             if (pile.isEmpty() || !pile.isDamageableItem()) continue;
-            g.item(pile, x, y);
-            g.text(font, court(restant(pile)), x + 18, y + 4, couleur(pile), true);
-            y -= 17;
+            String n = court(restant(pile));
+            int c = teinte(pile);
+            int w = 6 + 12 + 4 + Math.max(Kit.largeur(n, 12, true), 30) + 6;
+            Kit.plein(g, x, y, w, 18, 0xB80A0E14);
+            Kit.contour(g, x, y, w, 18, 0x14FFFFFF);
+            Kit.objet(g, pile, x + 4, y + 3, 12);
+            Kit.ecrire(g, n, 12, true, x + 20, y + 4, c);
+            int lb = w - 26;
+            Kit.plein(g, x + 20, y + 12, lb, 2, 0x1FFFFFFF);
+            int rempli = (int) Math.round(lb * fraction(pile));
+            if (rempli >= 2) Kit.plein(g, x + 20, y + 12, rempli, 2, c);
+            y -= 20;
         }
 
-        // Alerte au-dessus de la barre d'objets
+        // Alerte en haut de l'écran
         if (alerteRestante > 0) {
-            int w = font.width(alerte);
-            int ax = largeur / 2 - w / 2;
-            int ay = hauteur - 72;
-            g.fill(ax - 4, ay - 3, ax + w + 4, ay + 11, 0xA0000000);
-            g.text(font, alerte, ax, ay, (alerteRestante / 5) % 2 == 0 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+            int w = Kit.largeur(alerte, 13, true);
+            int bw = w + 26, bx = largeur / 2 - bw / 2, by = 30;
+            Kit.plein(g, bx, by, bw, 18, 0xD10A0E14);
+            Kit.contour(g, bx, by, bw, 18, 0x99E84D4D);
+            if ((alerteRestante / 5) % 2 == 0) Kit.rond(g, bx + 8, by + 7, 4, 0xFFE84D4D);
+            Kit.ecrire(g, alerte, 13, true, bx + 17, by + 5, 0xFFFFFFFF);
         }
+    }
+
+    /** Couleurs du kit : vert > 50 %, jaune > 25 %, orange > 10 %, rouge en dessous. */
+    private static int teinte(ItemStack pile) {
+        double f = fraction(pile);
+        if (f > 0.50) return 0xFF5BD16B;
+        if (f > 0.25) return 0xFFF5C542;
+        if (f > 0.10) return 0xFFFF8A3D;
+        return 0xFFE84D4D;
     }
 
     // ---------- 3. Alerte ----------
@@ -160,7 +180,7 @@ public class Durabilite {
             double maintenant = fraction(pile);
             for (double seuil : SEUILS) {
                 if (avantF >= seuil && maintenant < seuil) {
-                    alerte = "⚠ " + pile.getHoverName().getString() + " : plus que " + restant(pile) + " utilisations !";
+                    alerte = pile.getHoverName().getString() + " : plus que " + restant(pile) + " utilisations !";
                     alerteRestante = DUREE_ALERTE;
                     mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 0.6f));
                     break;

@@ -2,6 +2,9 @@ package fr.maxence.souvenirs.client;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import fr.maxence.pixelpotes.ui.Bouton;
+import fr.maxence.pixelpotes.ui.Kit;
+import fr.maxence.pixelpotes.ui.Theme;
 import fr.maxence.souvenirs.Entree;
 import fr.maxence.souvenirs.Paquets;
 import fr.maxence.souvenirs.Recu;
@@ -13,9 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,35 +28,30 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
- * Le journal du serveur, présenté comme un livre ouvert :
- * page de gauche = les souvenirs (du plus récent au plus ancien, par jour), page de droite = le souvenir choisi.
+ * Le journal du serveur (maquette SvJournal) : la liste des souvenirs par jour à gauche, le souvenir choisi à droite
+ * avec sa capture. 1 px de maquette = ½ unité d'interface (panneau de 410 × 250).
  */
 public class JournalScreen extends Screen {
-    private static final int CUIR = 0xFF5B3A1E;
-    private static final int CUIR_FONCE = 0xFF3A2412;
-    private static final int PAGE = 0xFFF3E7C9;
-    private static final int ENCRE = 0xFF3B2A1A;
-    private static final int ENCRE_DOUCE = 0xFF7A6248;
-    private static final int ROUGE = 0xFF9A2A1A;
-    private static final int LIGNE = 18;
+    private static final int L = 410, H = 250, G = 11, HAUT = 43, BAS = 241;
+    private static final int LG = 145, XD = 163, LD = L - G - XD;
+    private static final int ROUGE = 0xFFFF8F8F;
 
     private static final String[][] FILTRES = {
             {"tout", "Tout"}, {"exploit", "Exploits"}, {"mort", "Morts"},
             {"boss", "Boss & succès"}, {"chantier", "Chantiers"}, {"perso", "Perso"}};
 
-    private static final SimpleDateFormat JOUR = new SimpleDateFormat("EEEE d MMMM yyyy", Locale.FRENCH);
+    private static final SimpleDateFormat JOUR = new SimpleDateFormat("EEEE d MMMM", Locale.FRENCH);
     private static final SimpleDateFormat HEURE = new SimpleDateFormat("HH:mm", Locale.FRENCH);
 
-    private String filtre = "tout";
+    private static String filtre = "tout";
     private String choisi;
     private int defilement;
     private int versionVue = -1;
     private boolean confirmerSuppression;
     private String message = "";
     private final Map<String, Component> textes = new HashMap<>();
-
-    // Géométrie du livre
-    private int bx, by, bl, bh, gx, gl, dx, dl, haut, bas;
+    private Theme theme = Theme.DEFAUT;
+    private int x0, y0;
 
     /** Une ligne de la liste : titre du jour (entree == null) ou souvenir. */
     private record Ligne(String jour, Entree entree) {}
@@ -79,7 +75,6 @@ public class JournalScreen extends Screen {
         return r;
     }
 
-    /** Souvenirs groupés par jour (une ligne de titre à chaque nouveau jour). */
     private List<Ligne> lignes() {
         List<Ligne> r = new ArrayList<>();
         String dernier = "";
@@ -91,91 +86,87 @@ public class JournalScreen extends Screen {
         return r;
     }
 
+    private static int hauteur(Ligne l) { return l.entree() == null ? 11 : 21; }
+
     private Entree entreeChoisie() {
         if (choisi == null) return null;
         for (Entree e : Recu.entrees) if (e.id().equals(choisi)) return e;
         return null;
     }
 
-    private int lignesVisibles() { return Math.max(1, (bas - haut) / LIGNE); }
+    private Bouton bouton(Bouton.Genre g, String t, int x, int y, int l, int h, Runnable a) {
+        return addRenderableWidget(new Bouton(x0 + x, y0 + y, l, h, t, g, theme, a));
+    }
 
-    /** Bouton invisible sur une ligne de la liste. */
-    private static final class Zone extends Button {
-        Zone(Button.Builder b) { super(b); }
-
-        @Override
-        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-            if (isHovered) g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0x20A0703A);
-        }
+    /** Lignes de la liste qui tiennent à l'écran, à partir du défilement. */
+    private int finListe(List<Ligne> liste) {
+        int y = HAUT, i = defilement;
+        while (i < liste.size() && y + hauteur(liste.get(i)) <= 213) { y += hauteur(liste.get(i)); i++; }
+        return i;
     }
 
     @Override
     protected void init() {
-        bl = Math.min(460, width - 12);
-        bh = Math.min(250, height - 40);
-        bx = (width - bl) / 2;
-        by = Math.max(4, (height - bh) / 2 - 10);
-        gx = bx + 14; gl = bl / 2 - 22;
-        dx = bx + bl / 2 + 8; dl = bl / 2 - 22;
-        haut = by + 50; bas = by + bh - 12;
+        theme = Theme.charger(fr.maxence.souvenirs.Souvenirs.MODID, "souvenirs");
+        x0 = (width - L) / 2;
+        y0 = (height - H) / 2;
         versionVue = Recu.version;
         if (choisi == null && !visibles().isEmpty()) choisi = visibles().get(0).id();
-
-        // Filtres : 2 rangées de 3
-        int fl = (gl - 4) / 3;
-        for (int i = 0; i < FILTRES.length; i++) {
+        // Onglets (catégories)
+        int x = L - G - 2;
+        for (int i = FILTRES.length - 1; i >= 0; i--) {
             String cle = FILTRES[i][0];
-            Button b = addRenderableWidget(Button.builder(Component.literal(FILTRES[i][1]), x -> {
-                filtre = cle;
-                defilement = 0;
-                rebuildWidgets();
-            }).bounds(gx + (i % 3) * (fl + 2), by + 18 + (i / 3) * 15, fl, 14).build());
-            b.active = !cle.equals(filtre);
+            int l = Kit.largeur(FILTRES[i][1], 12, true) + 12;
+            x -= l;
+            bouton(Bouton.Genre.ONGLET, FILTRES[i][1], x, 9, l, 15, () -> { filtre = cle; defilement = 0; rebuildWidgets(); })
+                    .choisi(cle.equals(filtre));
+            x -= 3;
         }
-
-        // Lignes cliquables
+        // Lignes cliquables (cartes)
         List<Ligne> liste = lignes();
-        defilement = Math.max(0, Math.min(defilement, Math.max(0, liste.size() - lignesVisibles())));
-        int y = haut;
-        for (int i = defilement; i < liste.size() && y + LIGNE <= bas; i++, y += LIGNE) {
-            Entree e = liste.get(i).entree();
-            if (e == null) continue;
-            addRenderableWidget(Button.builder(Component.literal(""), x -> {
-                choisi = e.id();
-                confirmerSuppression = false;
-                message = "";
-                rebuildWidgets();
-            }).bounds(gx - 2, y, gl + 4, LIGNE).build(Zone::new));
+        int y = HAUT;
+        for (int i = defilement; i < finListe(liste); i++) {
+            Ligne li = liste.get(i);
+            if (li.entree() != null) {
+                Entree e = li.entree();
+                bouton(Bouton.Genre.CARTE, "", G, y, LG, 18, () -> {
+                    choisi = e.id();
+                    confirmerSuppression = false;
+                    message = "";
+                    rebuildWidgets();
+                }).choisi(e.id().equals(choisi));
+            }
+            y += hauteur(li);
         }
-
-        // Page de droite : actions sur le souvenir choisi
+        bouton(Bouton.Genre.PRINCIPAL, "+ Nouveau souvenir", G, BAS - 22, LG, 22, () -> minecraft.gui.setScreen(new NouveauScreen(this)));
+        // Actions sur le souvenir choisi
         Entree e = entreeChoisie();
         if (e != null) {
-            int yb = by + bh - 34;
+            int yb = BAS - 7 - 18, xb = XD + 7, lb = LD - 14;
+            String sup = confirmerSuppression ? "Sûr ?" : "Supprimer";
+            int ls = Kit.largeur(sup, 12, true) + 16;
+            int reste = lb - ls - 4;
+            String choix = e.image() ? "Changer la capture" : "Choisir une capture";
             if (!e.image()) {
-                addRenderableWidget(Button.builder(Component.literal("Dernière capture (F2)"), x -> {
+                int l1 = (reste - 4) / 2;
+                bouton(Bouton.Genre.SECONDAIRE, "Dernière capture (F2)", xb, yb, l1, 18, () -> {
                     List<Path> captures = Photos.captures();
                     message = captures.isEmpty() ? "Aucune capture : appuie sur F2 en jeu d'abord." : Photos.envoyer(captures.get(0), e.id());
-                }).bounds(dx, yb - 22, dl, 20).build());
+                }).taille(11);
+                bouton(Bouton.Genre.SECONDAIRE, choix, xb + l1 + 4, yb, reste - l1 - 4, 18,
+                        () -> minecraft.gui.setScreen(new CapturesScreen(this, e.id()))).taille(11);
+            } else {
+                bouton(Bouton.Genre.SECONDAIRE, choix, xb, yb, reste, 18, () -> minecraft.gui.setScreen(new CapturesScreen(this, e.id()))).taille(11);
             }
-            addRenderableWidget(Button.builder(Component.literal(e.image() ? "Changer la capture" : "Choisir une capture"),
-                    x -> minecraft.gui.setScreen(new CapturesScreen(this, e.id()))).bounds(dx, yb, dl - 76, 20).build());
-            addRenderableWidget(Button.builder(Component.literal(confirmerSuppression ? "Sûr ?" : "Supprimer"), x -> {
+            bouton(Bouton.Genre.DANGER, sup, xb + lb - ls, yb, ls, 18, () -> {
                 if (confirmerSuppression) {
                     ClientPacketDistributor.sendToServer(new Paquets.Demande("supprimer", e.id()));
                     choisi = null;
                 }
                 confirmerSuppression = !confirmerSuppression;
                 rebuildWidgets();
-            }).bounds(dx + dl - 72, yb, 72, 20).build());
+            });
         }
-
-        // Sous le livre
-        int yl = Math.min(height - 22, by + bh + 4);
-        addRenderableWidget(Button.builder(Component.literal("Nouveau souvenir"), x -> minecraft.gui.setScreen(new NouveauScreen(this)))
-                .bounds(width / 2 - 125, yl, 120, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Fermer"), x -> onClose())
-                .bounds(width / 2 + 5, yl, 120, 20).build());
     }
 
     @Override
@@ -187,109 +178,106 @@ public class JournalScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
         int avant = defilement;
-        defilement = Math.max(0, Math.min(Math.max(0, lignes().size() - lignesVisibles()), defilement - (int) Math.signum(vertical) * 2));
+        int max = Math.max(0, lignes().size() - 1);
+        defilement = Math.max(0, Math.min(max, defilement - (int) Math.signum(vertical) * 2));
         if (avant != defilement) rebuildWidgets();
         return true;
     }
 
-    /** Le livre est dessiné sous les boutons. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, 0xA0000000);
-        g.fill(bx - 1, by - 1, bx + bl + 1, by + bh + 1, CUIR_FONCE);
-        g.fill(bx, by, bx + bl, by + bh, CUIR);
-        int milieu = bx + bl / 2;
-        g.fill(bx + 6, by + 5, milieu - 1, by + bh - 5, PAGE);
-        g.fill(milieu + 1, by + 5, bx + bl - 6, by + bh - 5, PAGE);
-        for (int i = 0; i < 6; i++) { // ombre de la reliure
-            int a = (6 - i) * 0x0C;
-            g.fill(milieu - 1 - i, by + 5, milieu - i, by + bh - 5, a << 24);
-            g.fill(milieu + 1 + i, by + 5, milieu + 2 + i, by + bh - 5, a << 24);
-        }
-        dessinerGauche(g);
-        dessinerDroite(g);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) { }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Kit.fond(g, width, height, theme);
+        Kit.panneau(g, x0, y0, L, H, theme);
+        Kit.separateur(g, x0, y0 + 33, L);
+        int l = 0;
+        for (String[] f : FILTRES) l += Kit.largeur(f[1], 12, true) + 12 + 3;
+        Kit.plein(g, x0 + L - G - 2 - l - 2, y0 + 7, l + 4, 19, 0x4D000000);
+        Kit.plein(g, x0 + XD, y0 + HAUT, LD, BAS - HAUT, 0x40000000);
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        // En-tête
+        Kit.icone(g, new ItemStack(Items.WRITABLE_BOOK), x0 + G, y0 + 8, theme);
+        Kit.ecrire(g, "JOURNAL", 17, true, x0 + 35, y0 + 9, theme.texte());
+        int n = Recu.entrees.size();
+        Kit.ecrire(g, Kit.couper(n + " souvenir" + (n > 1 ? "s" : ""), 11, false, L - G - l - 45), 11, false, x0 + 35, y0 + 20, theme.doux());
+        dessinerListe(g);
+        dessinerSouvenir(g);
     }
 
-    private void dessinerGauche(GuiGraphicsExtractor g) {
-        texte(g, "Journal du serveur", gx, by + 8, ENCRE);
+    private void dessinerListe(GuiGraphicsExtractor g) {
         List<Ligne> liste = lignes();
         if (liste.isEmpty()) {
-            texte(g, "Rien ici pour l'instant :", gx, haut + 4, ENCRE_DOUCE);
-            texte(g, "le journal se remplit tout seul.", gx, haut + 14, ENCRE_DOUCE);
+            Kit.paragraphe(g, "Rien ici pour l'instant : le journal se remplit tout seul.", 12, x0 + G, y0 + HAUT + 4, LG, theme.doux());
             return;
         }
-        int y = haut;
-        for (int i = defilement; i < liste.size() && y + LIGNE <= bas; i++, y += LIGNE) {
-            Ligne l = liste.get(i);
-            if (l.entree() == null) {
-                String jour = l.jour().substring(0, 1).toUpperCase() + l.jour().substring(1);
-                texte(g, font.plainSubstrByWidth(jour, gl), gx, y + 6, ENCRE_DOUCE);
-                g.fill(gx, y + 16, gx + gl, y + 17, 0x40000000 | (ENCRE_DOUCE & 0xFFFFFF));
-                continue;
-            }
-            Entree e = l.entree();
-            if (e.id().equals(choisi)) g.fill(gx - 2, y, gx + gl + 2, y + LIGNE, 0x40C08040);
-            g.item(icone(e), gx, y + 1);
-            String heure = HEURE.format(new Date(e.date()));
-            texte(g, heure, gx + gl - font.width(heure), y + 5, ENCRE_DOUCE);
-            String titre = composant(e.titre()).getString();
-            texte(g, font.plainSubstrByWidth(titre, gl - 22 - font.width(heure) - 4), gx + 19, y + 5,
-                    e.type().equals("mort") ? ROUGE : ENCRE);
-        }
-        if (liste.size() > lignesVisibles()) {
-            String pos = (defilement + 1) + "–" + Math.min(liste.size(), defilement + lignesVisibles()) + " / " + liste.size();
-            texte(g, pos, gx + gl - font.width(pos), by + 8, ENCRE_DOUCE);
-        }
-    }
-
-    private void dessinerDroite(GuiGraphicsExtractor g) {
-        Entree e = entreeChoisie();
-        if (e == null) {
-            texte(g, "Choisis un souvenir à gauche.", dx, by + 12, ENCRE_DOUCE);
-            return;
-        }
-        // Icône en grand + titre
-        g.pose().pushMatrix();
-        g.pose().translate(dx, by + 8);
-        g.pose().scale(2f, 2f);
-        g.item(icone(e), 0, 0);
-        g.pose().popMatrix();
-        int y = by + 10;
-        for (String l : couper(font, composant(e.titre()).getString(), dl - 38, 2)) { texte(g, l, dx + 38, y, ENCRE); y += 10; }
-        y = by + 44;
-        texte(g, font.plainSubstrByWidth("par " + e.joueur() + " · " + JOUR.format(new Date(e.date())) + " à "
-                + HEURE.format(new Date(e.date())), dl), dx, y, ENCRE_DOUCE);
-        y += 10;
-        if (!e.lieu().isEmpty()) { texte(g, e.lieu(), dx, y, ENCRE_DOUCE); y += 10; }
-        y += 4;
-        for (String l : couper(font, composant(e.texte()).getString(), dl, 3)) { texte(g, l, dx, y, ENCRE); y += 10; }
-
-        // Capture d'écran
-        int ph = by + bh - 36 - (e.image() ? 0 : 22) - y - 4;
-        if (ph > 20) {
-            if (e.image()) {
-                Photos.Texture t = Photos.texture(e.id());
-                if (t == null) {
-                    texte(g, "Chargement de la capture…", dx, y + 4, ENCRE_DOUCE);
-                } else {
-                    float echelle = Math.min(dl / (float) t.largeur(), ph / (float) t.hauteur());
-                    int w = Math.round(t.largeur() * echelle), h = Math.round(t.hauteur() * echelle);
-                    int x0 = dx + (dl - w) / 2;
-                    g.fill(x0 - 2, y + 2, x0 + w + 2, y + h + 6, 0xFFFFFFFF); // cadre photo
-                    g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x0, y + 4, 0f, 0f, w, h, t.largeur(), t.hauteur(), t.largeur(), t.hauteur());
-                }
+        int y = y0 + HAUT;
+        for (int i = defilement; i < finListe(liste); i++) {
+            Ligne li = liste.get(i);
+            if (li.entree() == null) {
+                Kit.ecrire(g, li.jour().toUpperCase(Locale.FRENCH), 10, true, x0 + G, y + 3, theme.doux());
             } else {
-                g.fill(dx, y + 2, dx + dl, y + ph, 0x18000000);
-                String aide = "Pas encore de capture";
-                texte(g, aide, dx + dl / 2 - font.width(aide) / 2, y + ph / 2 - 8, ENCRE_DOUCE);
-                String aide2 = "(ou glisse une image ici)";
-                texte(g, aide2, dx + dl / 2 - font.width(aide2) / 2, y + ph / 2 + 2, ENCRE_DOUCE);
+                Entree e = li.entree();
+                Kit.objet(g, icone(e), x0 + G + 5, y + 3, 12);
+                String heure = HEURE.format(new Date(e.date()));
+                int lh = Kit.largeur(heure, 11, false);
+                Kit.ecrireDroite(g, heure, 11, false, x0 + G + LG - 5, y + 7, theme.doux());
+                Kit.ecrire(g, Kit.couper(composant(e.titre()).getString(), 12, true, LG - 22 - lh - 8), 12, true, x0 + G + 21, y + 7,
+                        e.type().equals("mort") ? ROUGE : theme.texte());
             }
+            y += hauteur(li);
         }
-        if (!message.isEmpty()) texte(g, font.plainSubstrByWidth(message, dl), dx, by + bh - 10 - 2, ROUGE);
+        if (finListe(liste) < liste.size() || defilement > 0) {
+            Kit.ecrireDroite(g, "molette ↕", 10, false, x0 + G + LG, y0 + 213, theme.doux());
+        }
     }
 
-    /** Glisser une image sur le livre : elle devient la capture du souvenir choisi. */
+    private void dessinerSouvenir(GuiGraphicsExtractor g) {
+        Entree e = entreeChoisie();
+        int x = x0 + XD + 7, lb = LD - 14;
+        if (e == null) {
+            Kit.paragraphe(g, "Choisis un souvenir à gauche.", 12, x, y0 + HAUT + 8, lb, theme.doux());
+            return;
+        }
+        // Capture
+        int py = y0 + HAUT + 7, ph = 95;
+        Kit.plein(g, x, py, lb, ph, 0xFF10131A);
+        if (e.image()) {
+            Photos.Texture t = Photos.texture(e.id());
+            if (t == null) {
+                Kit.ecrireCentre(g, "Chargement de la capture…", 11, false, x + lb / 2, py + ph / 2 - 2, theme.doux());
+            } else {
+                // remplit le cadre (recadrée au centre), comme une photo
+                float echelle = Math.max(lb / (float) t.largeur(), ph / (float) t.hauteur());
+                int w = Math.round(lb / echelle), h = Math.round(ph / echelle);
+                int u = (t.largeur() - w) / 2, v = (t.hauteur() - h) / 2;
+                g.blit(RenderPipelines.GUI_TEXTURED, t.id(), x, py, u, v, lb, ph, w, h, t.largeur(), t.hauteur());
+            }
+        } else {
+            Kit.ecrireCentre(g, "Pas encore de capture", 12, true, x + lb / 2, py + ph / 2 - 8, theme.doux());
+            Kit.ecrireCentre(g, "(ou glisse une image ici)", 11, false, x + lb / 2, py + ph / 2 + 3, theme.doux());
+        }
+        Kit.contour(g, x, py, lb, ph, 0x26FFFFFF);
+        // Titre
+        int ty = py + ph + 7;
+        Kit.plein(g, x, ty, 15, 15, Theme.alpha(theme.accent(), 40));
+        Kit.objet(g, icone(e), x + 2, ty + 2, 11);
+        Kit.ecrire(g, Kit.couper(composant(e.titre()).getString(), 15, true, lb - 21), 15, true, x + 21, ty + 1, theme.texte());
+        String date = JOUR.format(new Date(e.date()));
+        String sous = date.substring(0, 1).toUpperCase() + date.substring(1) + " à " + HEURE.format(new Date(e.date()))
+                + " · par " + e.joueur() + (e.lieu().isEmpty() ? "" : " · " + e.lieu());
+        Kit.ecrire(g, Kit.couper(sous, 11, false, lb - 21), 11, false, x + 21, ty + 10, theme.doux());
+        // Texte
+        int yt = ty + 21;
+        for (String l : couper(composant(e.texte()).getString(), 12, lb, 2)) {
+            Kit.ecrire(g, l, 12, false, x, yt, 0xFFC9CDD6);
+            yt += 8;
+        }
+        if (!message.isEmpty()) Kit.ecrire(g, Kit.couper(message, 11, true, lb), 11, true, x, y0 + BAS - 7 - 18 - 9, theme.accent());
+    }
+
+    /** Glisser une image sur le journal : elle devient la capture du souvenir choisi. */
     @Override
     public void onFilesDrop(List<Path> fichiers) {
         Entree e = entreeChoisie();
@@ -318,25 +306,22 @@ public class JournalScreen extends Screen {
         });
     }
 
-    private void texte(GuiGraphicsExtractor g, String s, int x, int y, int couleur) {
-        g.text(font, s, x, y, couleur, false);
-    }
-
-    static List<String> couper(Font font, String texte, int largeur, int maxLignes) {
+    /** Coupe un texte en lignes (police Montserrat), au plus max, la dernière finit par « … » si besoin. */
+    static List<String> couper(String texte, int px, int largeur, int max) {
         List<String> lignes = new ArrayList<>();
         StringBuilder c = new StringBuilder();
         for (String mot : texte.strip().split("\\s+")) {
             if (mot.isEmpty()) continue;
             String essai = c.isEmpty() ? mot : c + " " + mot;
-            if (font.width(essai) <= largeur) { c.setLength(0); c.append(essai); continue; }
+            if (Kit.largeur(essai, px, false) <= largeur) { c.setLength(0); c.append(essai); continue; }
             if (!c.isEmpty()) lignes.add(c.toString());
             c.setLength(0);
-            c.append(font.width(mot) <= largeur ? mot : font.plainSubstrByWidth(mot, largeur));
+            c.append(Kit.couper(mot, px, false, largeur));
         }
         if (!c.isEmpty()) lignes.add(c.toString());
-        if (lignes.size() > maxLignes) {
-            List<String> r = new ArrayList<>(lignes.subList(0, maxLignes));
-            r.set(maxLignes - 1, font.plainSubstrByWidth(r.get(maxLignes - 1), largeur - font.width("…")) + "…");
+        if (lignes.size() > max) {
+            List<String> r = new ArrayList<>(lignes.subList(0, max));
+            r.set(max - 1, Kit.couper(r.get(max - 1) + " …", px, false, largeur));
             return r;
         }
         return lignes;

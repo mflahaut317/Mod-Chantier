@@ -1,104 +1,121 @@
 package fr.maxence.visage.client;
 
+import fr.maxence.pixelpotes.ui.Bouton;
+import fr.maxence.pixelpotes.ui.Kit;
+import fr.maxence.pixelpotes.ui.Theme;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
-/** Réglages de la caméra (touche N) : choix de la caméra, rotation, miroir, zoom, avec aperçu en direct. */
+/** « Ma caméra » (touche N, maquette VsCamera) : aperçu en direct à gauche, allumer et réglages à droite. */
 final class ReglagesScreen extends net.minecraft.client.gui.screens.Screen {
-    private static final int APERCU = 96;
+    private static final int L = 410, H = 250, G = 11, AP = 150, XD = G + AP + 10, LD = L - G - XD;
     private static final float[] ZOOMS = { 1f, 1.5f, 2f };
 
-    private Button allumer, camera, rotation, miroir, zoom, affichage;
-    private int px, py;
+    private Theme theme = Theme.DEFAUT;
+    private int x0, y0;
+    private Bouton allumer, camera, rotation, miroir, zoom, affichage;
 
     ReglagesScreen() {
         super(Component.literal("Ma caméra"));
     }
 
+    private Bouton carte(String etiquette, int x, int y, int l, Runnable action) {
+        return addRenderableWidget(new Bouton(x0 + x, y0 + y, l, 28, "", Bouton.Genre.CARTE, theme, () -> {
+            action.run();
+            majTextes();
+        })).etiquette(etiquette);
+    }
+
     @Override
     protected void init() {
+        theme = Theme.charger("visage", "visage");
+        x0 = (width - L) / 2;
+        y0 = (height - H) / 2;
         Camera.lister();
-        int largeurBouton = 170;
-        int total = APERCU + 12 + largeurBouton;
-        px = width / 2 - total / 2;
-        py = height / 2 - 85;
-        int bx = px + APERCU + 12, by = py;
-
-        allumer = addRenderableWidget(Button.builder(Component.empty(), b -> {
+        allumer = addRenderableWidget(new Bouton(x0 + XD, y0 + 43, LD, 23, "", Bouton.Genre.PRINCIPAL, theme, () -> {
             boolean avant = Camera.allumee();
             Camera.basculer();
             if (avant) VisageClient.eteindre();
             majTextes();
-        }).bounds(bx, by, largeurBouton, 20).build());
-        camera = addRenderableWidget(Button.builder(Component.empty(), b -> {
+        }));
+        int lc = (LD - 5) / 2;
+        camera = carte("Caméra", XD, 84, lc, () -> {
             List<String> liste = new ArrayList<>();
             liste.add("");
             liste.addAll(Camera.noms());
             int i = liste.indexOf(Reglages.camera);
             Reglages.camera = liste.get((i + 1) % liste.size());
             Camera.changerDeCamera();
-            majTextes();
-        }).bounds(bx, by + 24, largeurBouton, 20).build());
-        rotation = addRenderableWidget(Button.builder(Component.empty(), b -> {
-            Reglages.rotation = (Reglages.rotation + 1) % 4;
-            majTextes();
-        }).bounds(bx, by + 48, largeurBouton, 20).build());
-        miroir = addRenderableWidget(Button.builder(Component.empty(), b -> {
-            Reglages.miroir = !Reglages.miroir;
-            majTextes();
-        }).bounds(bx, by + 72, largeurBouton, 20).build());
-        zoom = addRenderableWidget(Button.builder(Component.empty(), b -> {
+        });
+        rotation = carte("Rotation", XD + lc + 5, 84, LD - lc - 5, () -> Reglages.rotation = (Reglages.rotation + 1) % 4);
+        miroir = carte("Miroir", XD, 117, lc, () -> Reglages.miroir = !Reglages.miroir);
+        zoom = carte("Zoom", XD + lc + 5, 117, LD - lc - 5, () -> {
             int i = 0;
             for (int k = 0; k < ZOOMS.length; k++) if (Math.abs(ZOOMS[k] - Reglages.zoom) < 0.01f) i = k;
             Reglages.zoom = ZOOMS[(i + 1) % ZOOMS.length];
-            majTextes();
-        }).bounds(bx, by + 96, largeurBouton, 20).build());
-        affichage = addRenderableWidget(Button.builder(Component.empty(), b -> {
-            Reglages.auDessus = !Reglages.auDessus;
-            majTextes();
-        }).bounds(bx, by + 128, largeurBouton, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Terminé"), b -> onClose())
-                .bounds(width / 2 - 60, by + 160, 120, 20).build());
+        });
+        affichage = carte("Caméras des autres", XD, 161, LD, () -> Reglages.auDessus = !Reglages.auDessus);
+        int lt = Kit.largeur("Terminé", 12, true) + 30;
+        addRenderableWidget(new Bouton(x0 + L - G - lt, y0 + 219, lt, 21, "Terminé", Bouton.Genre.SECONDAIRE, theme, this::onClose));
         majTextes();
     }
 
     private void majTextes() {
-        allumer.setMessage(Component.literal(Camera.allumee() ? "Éteindre la caméra" : "Allumer la caméra"));
-        String nom = Reglages.camera.isEmpty() ? "par défaut" : Reglages.camera;
-        if (nom.length() > 20) nom = nom.substring(0, 19) + "…";
-        camera.setMessage(Component.literal("Caméra : " + nom));
-        rotation.setMessage(Component.literal("Rotation : " + Reglages.rotation * 90 + "°"));
-        miroir.setMessage(Component.literal("Miroir : " + (Reglages.miroir ? "oui" : "non")));
-        affichage.setMessage(Component.literal("Caméras des autres : " + (Reglages.auDessus ? "au-dessus" : "sur la tête")));
-        zoom.setMessage(Component.literal("Zoom : ×" + (Reglages.zoom == 1.5f ? "1,5" : Integer.toString(Math.round(Reglages.zoom)))));
+        allumer.texte(Camera.allumee() ? "Éteindre la caméra" : "Allumer la caméra");
+        camera.texte(Reglages.camera.isEmpty() ? "Par défaut" : Reglages.camera);
+        rotation.texte(Reglages.rotation * 90 + "°");
+        miroir.texte(Reglages.miroir ? "Oui" : "Non");
+        miroir.choisi(Reglages.miroir);
+        zoom.texte("× " + (Reglages.zoom == 1.5f ? "1,5" : Integer.toString(Math.round(Reglages.zoom))));
+        affichage.texte(Reglages.auDessus ? "Au-dessus de la tête" : "Sur la tête");
     }
 
     @Override
     public void tick() {
-        // Le texte du bouton suit l'état réel (caméra introuvable, éteinte ailleurs…)
+        // Le texte suit l'état réel (caméra introuvable, éteinte ailleurs…)
         majTextes();
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) { }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
-        g.text(font, "Ma caméra", width / 2 - font.width("Ma caméra") / 2, py - 18, 0xFFFFFFFF, true);
-        g.fill(px - 1, py - 1, px + APERCU + 1, py + APERCU + 1, Camera.allumee() ? 0xFFFF3B3B : 0xFF555555);
+        Kit.fond(g, width, height, theme);
+        Kit.panneau(g, x0, y0, L, H, theme);
+        Kit.separateur(g, x0, y0 + 33, L);
+        // Aperçu
+        int px = x0 + G, py = y0 + 43;
+        boolean allumee = Camera.allumee();
         Identifier moi = minecraft.player == null ? null : Textures.active(minecraft.player.getId());
-        if (moi != null && Camera.allumee()) {
-            g.blit(RenderPipelines.GUI_TEXTURED, moi, px, py, 0f, 0f, APERCU, APERCU,
-                    Camera.TAILLE, Camera.TAILLE, Camera.TAILLE, Camera.TAILLE);
-        } else {
-            g.fill(px, py, px + APERCU, py + APERCU, 0xFF000000);
-            String t = Camera.allumee() ? "Démarrage…" : "Éteinte";
-            g.text(font, t, px + APERCU / 2 - font.width(t) / 2, py + APERCU / 2 - 4, 0xFFAAAAAA, true);
+        Kit.plein(g, px, py, AP, AP, 0xFF000000);
+        if (moi != null && allumee) {
+            g.blit(RenderPipelines.GUI_TEXTURED, moi, px, py, 0f, 0f, AP, AP, Camera.TAILLE, Camera.TAILLE, Camera.TAILLE, Camera.TAILLE);
         }
-        g.text(font, "C'est ce que voient tes potes.", px, py + APERCU + 6, 0xFFAAAAAA, true);
+        Kit.contour(g, px, py, AP, AP, allumee ? Theme.alpha(theme.accent(), 128) : 0x26FFFFFF);
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        if (moi == null || !allumee) {
+            Kit.ecrireCentre(g, allumee ? "Démarrage…" : "Éteinte", 13, true, px + AP / 2, py + AP / 2 - 3, theme.doux());
+        } else {
+            String t = "EN DIRECT";
+            int l = Kit.largeur(t, 10, true) + 15;
+            Kit.plein(g, px + 6, py + 6, l, 12, 0x8C000000);
+            Kit.rond(g, px + 10, py + 10, 4, 0xFFFF4060);
+            Kit.ecrire(g, t, 10, true, px + 17, py + 10, theme.texte());
+        }
+        Kit.ecrireCentre(g, "C'est ce que voient tes potes.", 11, false, px + AP / 2, py + AP + 6, theme.doux());
+        // En-tête et sections
+        Kit.icone(g, new ItemStack(Items.SPYGLASS), x0 + G, y0 + 8, theme);
+        Kit.ecrire(g, "MA CAMÉRA", 17, true, x0 + 35, y0 + 9, theme.texte());
+        Kit.ecrire(g, "Ta webcam sur la tête de ton perso · touche N", 11, false, x0 + 35, y0 + 20, theme.doux());
+        Kit.section(g, "RÉGLAGES", x0 + XD, y0 + 75, theme);
+        Kit.section(g, "LES AUTRES", x0 + XD, y0 + 152, theme);
     }
 
     @Override

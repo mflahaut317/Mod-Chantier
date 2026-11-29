@@ -22,3 +22,11 @@ Journal du serveur : les moments marquants (exploits, morts, boss, chantiers ter
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Kit d'interface Pixel Potes : seulement chez les joueurs
+[[dependencies.${mod_id}]]
+    modId="pixelpotes"
+    type="required"
+    versionRange="[1.7.0,)"
+    ordering="AFTER"
+    side="CLIENT"
