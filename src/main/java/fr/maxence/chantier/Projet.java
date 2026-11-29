@@ -646,17 +646,40 @@ public final class Projet {
     /** Dernier état envoyé (titre + lignes) : on ne renvoie rien tant que rien n'a changé. */
     private String derniereCle = null;
 
+    /** Blocs déjà posés sur le terrain (vus par l'hologramme des membres), par objet. */
+    private Map<Item, Integer> poses = new HashMap<>();
+
+    /** valeur : « id=n;id=n… » envoyé par le jeu d'un membre qui voit le plan. */
+    public void definirPoses(String valeur) {
+        Map<Item, Integer> m = new HashMap<>();
+        for (String part : valeur.split(";")) {
+            int i = part.lastIndexOf('=');
+            if (i <= 0) continue;
+            Identifier id = Identifier.tryParse(part.substring(0, i));
+            if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;
+            try { m.put(BuiltInRegistries.ITEM.getValue(id), Math.max(0, Integer.parseInt(part.substring(i + 1)))); }
+            catch (NumberFormatException ignored) { }
+        }
+        poses = m;
+    }
+
     /** Dernier calcul des matières premières à récolter (voir Recettes). */
     private Map<Item, Integer> recolte = new LinkedHashMap<>();
 
     /** Envoie l'état aux membres connectés, seulement s'il a changé depuis le dernier envoi. */
     public void diffuser(MinecraftServer serveur) {
-        String cle = estActif() ? donnees.titre + "|" + besoins + "|" + stock + "|" + nombreCoffres() : "vide";
+        String cle = estActif() ? donnees.titre + "|" + besoins + "|" + stock + "|" + nombreCoffres() + "|" + poses : "vide";
         if (cle.equals(derniereCle)) return;
         derniereCle = cle;
         if (estActif()) {
             try {
-                recolte = Recettes.aRecolter(serveur, besoins, stock);
+                // Ce qui est déjà posé sur le terrain n'est plus à récolter
+                Map<Item, Integer> restants = new LinkedHashMap<>();
+                for (Map.Entry<Item, Integer> e : besoins.entrySet()) {
+                    int r = e.getValue() - poses.getOrDefault(e.getKey(), 0);
+                    if (r > 0) restants.put(e.getKey(), r);
+                }
+                recolte = Recettes.aRecolter(serveur, restants, stock);
             } catch (RuntimeException e) {
                 Chantier.LOGGER.error("[Chantier] Calcul des matières premières impossible", e);
                 recolte = new LinkedHashMap<>();

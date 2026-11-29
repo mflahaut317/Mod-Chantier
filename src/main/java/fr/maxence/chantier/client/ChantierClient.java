@@ -137,12 +137,19 @@ public class ChantierClient {
             for (EtatPayload.Ligne l : etat.lignes()) { total += l.requis(); fait += Math.min(l.requis(), l.possede()); }
             pourcent = total == 0 ? 0 : (int) (fait * 100 / total);
         }
-        List<ChantierScreen.Reste> restes = ChantierScreen.restes();
+        // Les matières premières à aller chercher (escaliers → planches → bûches…), déjà moins le stock et le posé
+        List<ChantierScreen.Reste> restes = new ArrayList<>();
+        for (EtatPayload.Ligne l : etat.recolte()) {
+            ItemStack p = ChantierScreen.pile(l.item());
+            if (p.isEmpty() || l.requis() <= 0) continue;
+            restes.add(new ChantierScreen.Reste(p, p.getHoverName().getString(), 0, l.requis()));
+        }
+        restes.sort((r1, r2) -> Integer.compare(r2.total(), r1.total()));
         int visibles = Math.min(restes.size(), LIGNES_MAX);
         int caches = restes.size() - visibles;
         String fleche = flecheCoffre(mc, etat);
         final int W = 118, P = 6;
-        int h = P + 9 + 4 + 2 + 5 + (fleche != null ? 9 : 0) + visibles * 15 + (caches > 0 ? 10 : 0) + P - 3;
+        int h = P + 9 + 4 + 2 + 5 + (fleche != null ? 9 : 0) + 10 + Math.max(1, visibles) * 13 + (caches > 0 ? 10 : 0) + P - 3;
         // Centré verticalement sur le bord gauche, pour ne pas passer sous une minicarte en haut à gauche.
         int x = 4, y = Math.max(4, (mc.getWindow().getGuiScaledHeight() - h) / 2);
         fr.maxence.pixelpotes.ui.Kit.plein(g, x, y, W, h, 0xD90A1626);
@@ -159,23 +166,21 @@ public class ChantierClient {
             fr.maxence.pixelpotes.ui.Kit.ecrire(g, fleche, 10, true, x + P, ly, t.doux());
             ly += 9;
         }
+        fr.maxence.pixelpotes.ui.Kit.ecrire(g, "À RÉCOLTER", 10, true, x + P, ly, t.doux());
+        ly += 10;
+        if (restes.isEmpty()) {
+            fr.maxence.pixelpotes.ui.Kit.symbole(g, "coche", x + P, ly + 2, 7, 0xFF5BD16B);
+            fr.maxence.pixelpotes.ui.Kit.ecrire(g, "Tout est récolté !", 11, true, x + P + 11, ly + 3, 0xFF5BD16B);
+        }
         for (int i = 0; i < visibles; i++) {
             ChantierScreen.Reste r = restes.get(i);
-            boolean fini = r.fait() >= r.total();
-            if (!r.objet().isEmpty()) fr.maxence.pixelpotes.ui.Kit.objet(g, r.objet(), x + P, ly, 11);
-            int nx = x + P + 15, lb = W - P - 15 - P - 30;
-            fr.maxence.pixelpotes.ui.Kit.ecrire(g, fr.maxence.pixelpotes.ui.Kit.couper(r.nom(), 11, true, lb + 26), 11, true,
-                    nx, ly + 1, fini ? t.doux() : t.texte());
-            fr.maxence.pixelpotes.ui.Kit.plein(g, nx, ly + 8, lb, 2, 0x1AFFFFFF);
-            int rempli = Math.round(lb * (r.total() == 0 ? 1f : Math.min(1f, r.fait() / (float) r.total())));
-            if (rempli >= 2) fr.maxence.pixelpotes.ui.Kit.plein(g, nx, ly + 8, rempli, 2, fini ? 0xFF5BD16B : t.accent());
-            if (fini) {
-                fr.maxence.pixelpotes.ui.Kit.symbole(g, "coche", x + W - P - 7, ly + 5, 7, 0xFF5BD16B);
-            } else {
-                fr.maxence.pixelpotes.ui.Kit.ecrireDroite(g, ChantierScreen.quantite(r.total() - r.fait()), 11, true,
-                        x + W - P, ly + 6, t.texte());
-            }
-            ly += 15;
+            fr.maxence.pixelpotes.ui.Kit.objet(g, r.objet(), x + P, ly, 11);
+            String q = ChantierScreen.quantite(r.total());
+            int lq = fr.maxence.pixelpotes.ui.Kit.largeur(q, 11, true);
+            fr.maxence.pixelpotes.ui.Kit.ecrire(g, fr.maxence.pixelpotes.ui.Kit.couper(r.nom(), 11, true, W - 2 * P - 15 - lq - 4), 11, true,
+                    x + P + 15, ly + 3, t.texte());
+            fr.maxence.pixelpotes.ui.Kit.ecrireDroite(g, q, 11, true, x + W - P, ly + 3, t.accent());
+            ly += 13;
         }
         if (caches > 0) fr.maxence.pixelpotes.ui.Kit.ecrire(g, "+ " + caches + " autres", 10, false, x + P, ly + 1, t.doux());
     }

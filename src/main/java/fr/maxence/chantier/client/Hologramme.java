@@ -404,6 +404,7 @@ final class Hologramme {
             total = statVus;
             statPos = 0; statBons = 0; statVus = 0;
             faitsVersion++;
+            signalerPoses();
         }
     }
 
@@ -446,6 +447,27 @@ final class Hologramme {
             planParBloc = plan;
         }
         return parBloc;
+    }
+
+    private static String derniersPoses = "";
+    private static long dernierEnvoiPoses;
+
+    /** Prévient le serveur de ce qui est posé (au plus toutes les 5 s, si ça a changé) : « À récolter » en tient compte. */
+    private static void signalerPoses() {
+        long maintenant = System.currentTimeMillis();
+        if (maintenant - dernierEnvoiPoses < 5000) return;
+        StringBuilder sb = new StringBuilder();
+        for (var e : parBloc().entrySet()) {
+            if (e.getValue()[0] == 0) continue;
+            if (sb.length() > 0) sb.append(';');
+            sb.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getKey())).append('=').append(e.getValue()[0]);
+            if (sb.length() > 30_000) break;
+        }
+        String v = sb.toString();
+        if (v.equals(derniersPoses)) return;
+        derniersPoses = v;
+        dernierEnvoiPoses = maintenant;
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new fr.maxence.chantier.ActionPayload("poses", v));
     }
 
     /** Le prochain hologramme reçu du groupe (avant cette heure) suivra le viseur. */

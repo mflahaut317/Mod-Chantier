@@ -61,7 +61,7 @@ public class ChantierScreen extends Screen {
     // Réglages de la vue 3D, gardés d'une ouverture à l'autre
     private static int vueRotation = 1, vueCouche = -1;
     private static boolean vueConstruit;
-    private static boolean recolte;
+    private static boolean recolte = true;
     private static boolean mesSchemas;
 
     private Onglet onglet;
@@ -548,7 +548,7 @@ public class ChantierScreen extends Screen {
         }
         // Bandeau d'aide
         Kit.carte(g, x + G, y + 214, L - 2 * G, 27, false, theme);
-        String aide = recolte ? "Les matières premières à récolter pour fabriquer toute la liste."
+        String aide = recolte ? "Les matières premières à aller chercher, moins ton stock et ce qui est déjà posé."
                 : "« En stock » = les coffres choisis + l'inventaire des membres. « Posés » = vus sur le terrain.";
         int lr = largeurBouton("Relire", 12);
         Kit.ecrire(g, Kit.couper(aide, 11, false, L - 2 * G - 24 - lr), 11, false, x + G + 7, y + 225, TEXTE_INFO);

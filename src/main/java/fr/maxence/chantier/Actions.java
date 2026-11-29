@@ -182,6 +182,11 @@ public final class Actions {
                 projet.diffuser(serveur);
                 repondre(joueur, valeur + " retiré du chantier.", false);
             }
+            case "poses" -> {
+                projet.definirPoses(valeur);
+                projet.diffuser(serveur);
+                return;
+            }
             case "holo_poser" -> repondre(joueur, HoloServeur.poser(joueur, projet), false);
             case "holo_position" -> HoloServeur.position(joueur, projet, valeur);
             case "holo_retirer" -> HoloServeur.retirer(projet, serveur);
