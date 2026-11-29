@@ -406,7 +406,7 @@ final class LecteurLitematic {
         Identifier id = Identifier.tryParse(nom);
         if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) return null;
         Block bloc = BuiltInRegistries.BLOCK.getValue(id);
-        Item item = bloc.asItem();
+        Item item = fr.maxence.chantier.Equivalences.objet(bloc);
         return item == Items.AIR ? null : item;
     }
 

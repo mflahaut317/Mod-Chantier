@@ -314,7 +314,7 @@ final class Hologramme {
                     monde(i, pos);
                     int dx = pos.getX() - px, dy = pos.getY() - py, dz = pos.getZ() - pz;
                     if (dx * dx + dy * dy + dz * dz > r2 || !mc.level.isLoaded(pos)) return;
-                    if (mc.level.getBlockState(pos).getBlock() != plan.blocs[i]) voulus.add(i);
+                    if (!fr.maxence.chantier.Equivalences.convient(mc.level.getBlockState(pos).getBlock(), plan.blocs[i])) voulus.add(i);
                 });
                 BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
                 BlocsFantomes.mettreAJour(plan, plan.n + "|" + origine.asLong() + "|" + rotation, voulus,
@@ -348,7 +348,7 @@ final class Hologramme {
                 if (dx * dx + dy * dy + dz * dz > rayon2 || !mc.level.isLoaded(pos)) return;
                 BlockState actuel = mc.level.getBlockState(pos);
                 Block attendu = plan.blocs[i];
-                if (actuel.getBlock() == attendu) return;
+                if (fr.maxence.chantier.Equivalences.convient(actuel.getBlock(), attendu)) return;
                 boolean libre = actuel.isAir() || actuel.canBeReplaced();
                 if (libre) {
                     int rgb = attendu.defaultMapColor().col;
@@ -394,7 +394,7 @@ final class Hologramme {
             // Zone pas chargée (trop loin) : on garde ce qu'on a vu la dernière fois
             if (!mc.level.isLoaded(p)) continue;
             statVus++;
-            boolean bon = mc.level.getBlockState(p).getBlock() == plan.blocs[i];
+            boolean bon = fr.maxence.chantier.Equivalences.convient(mc.level.getBlockState(p).getBlock(), plan.blocs[i]);
             if (bon) statBons++;
             faits.set(i, bon);
         }
@@ -422,21 +422,23 @@ final class Hologramme {
 
     static int blocsTotal() { return place() ? plan.n : 0; }
 
-    private static java.util.Map<Block, int[]> parBloc = new java.util.LinkedHashMap<>();
+    private static java.util.Map<net.minecraft.world.item.Item, int[]> parBloc = new java.util.LinkedHashMap<>();
     private static int versionParBloc = -1;
     private static LecteurLitematic.Plan planParBloc;
 
-    /** Par bloc du plan : {posés, total}, du plus nombreux au moins nombreux. */
-    static java.util.Map<Block, int[]> parBloc() {
+    /** Par objet du plan (herbe, chemin… comptés en terre) : {posés, total}, du plus nombreux au moins nombreux. */
+    static java.util.Map<net.minecraft.world.item.Item, int[]> parBloc() {
         if (!place()) return java.util.Map.of();
         if (versionParBloc != faitsVersion || planParBloc != plan) {
-            java.util.Map<Block, int[]> m = new java.util.HashMap<>();
+            java.util.Map<net.minecraft.world.item.Item, int[]> m = new java.util.HashMap<>();
             for (int i = 0; i < plan.n; i++) {
-                int[] c = m.computeIfAbsent(plan.blocs[i], k -> new int[2]);
+                net.minecraft.world.item.Item objet = fr.maxence.chantier.Equivalences.objet(plan.blocs[i]);
+                if (objet == net.minecraft.world.item.Items.AIR) continue;
+                int[] c = m.computeIfAbsent(objet, k -> new int[2]);
                 c[1]++;
                 if (faits.get(i)) c[0]++;
             }
-            java.util.List<java.util.Map.Entry<Block, int[]>> l = new java.util.ArrayList<>(m.entrySet());
+            java.util.List<java.util.Map.Entry<net.minecraft.world.item.Item, int[]>> l = new java.util.ArrayList<>(m.entrySet());
             l.sort((a, b) -> Integer.compare(b.getValue()[1], a.getValue()[1]));
             parBloc = new java.util.LinkedHashMap<>();
             for (var e : l) parBloc.put(e.getKey(), e.getValue());

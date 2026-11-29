@@ -261,10 +261,9 @@ public class ChantierScreen extends Screen {
     static List<Reste> restes() {
         List<Reste> liste = new ArrayList<>();
         if (Hologramme.place()) {
-            for (Map.Entry<Block, int[]> e : Hologramme.parBloc().entrySet()) {
-                Item item = e.getKey().asItem();
-                ItemStack pile = item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
-                liste.add(new Reste(pile, e.getKey().getName().getString(), e.getValue()[0], e.getValue()[1]));
+            for (Map.Entry<Item, int[]> e : Hologramme.parBloc().entrySet()) {
+                ItemStack pile = new ItemStack(e.getKey());
+                liste.add(new Reste(pile, pile.getHoverName().getString(), e.getValue()[0], e.getValue()[1]));
             }
         } else if (EtatRecu.get() != null) {
             for (EtatPayload.Ligne l : EtatRecu.get().lignes()) {
@@ -455,13 +454,13 @@ public class ChantierScreen extends Screen {
             if (etat != null) for (EtatPayload.Ligne l : etat.lignes()) stock.put(l.item(), new int[]{l.requis(), l.possede()});
             if (Hologramme.place()) {
                 Set<String> vus = new HashSet<>();
-                for (Map.Entry<Block, int[]> e : Hologramme.parBloc().entrySet()) {
-                    Item item = e.getKey().asItem();
+                for (Map.Entry<Item, int[]> e : Hologramme.parBloc().entrySet()) {
+                    Item item = e.getKey();
                     String id = BuiltInRegistries.ITEM.getKey(item).toString();
                     int[] s = stock.get(id);
-                    ItemStack p = item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
-                    String nom = item == Items.AIR ? e.getKey().getName().getString() : p.getHoverName().getString();
-                    if (!vus.add(id) && item != Items.AIR) continue;
+                    ItemStack p = new ItemStack(item);
+                    String nom = p.getHoverName().getString();
+                    if (!vus.add(id)) continue;
                     liste.add(new Ligne(p, nom, e.getValue()[0], e.getValue()[1], s == null ? 0 : s[1], true));
                 }
                 // Ce que la liste demande en plus du plan (portes, lits…) : suivi par le stock

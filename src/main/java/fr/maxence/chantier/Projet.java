@@ -254,6 +254,7 @@ public final class Projet {
 
     /** Remplace la liste par celle d'un schéma .litematic. */
     public String importerSchema(String nom, Map<Item, Integer> liste) {
+        liste = Equivalences.regrouper(liste);
         besoins.clear();
         besoins.putAll(liste);
         donnees.termine = false;
@@ -272,7 +273,7 @@ public final class Projet {
         for (Map.Entry<String, Integer> e : donnees.listeSchema.entrySet()) {
             Identifier id = Identifier.tryParse(e.getKey());
             if (id != null && BuiltInRegistries.ITEM.containsKey(id)) {
-                besoins.put(BuiltInRegistries.ITEM.getValue(id), e.getValue());
+                besoins.merge(Equivalences.objet(BuiltInRegistries.ITEM.getValue(id)), e.getValue(), Integer::sum);
             }
         }
     }
