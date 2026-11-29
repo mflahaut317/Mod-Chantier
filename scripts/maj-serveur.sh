@@ -25,6 +25,14 @@ if [ -z "${MAJ_SCRIPT_A_JOUR:-}" ]; then
     rm -f "$NOUVEAU"
 fi
 
+# -0. Le script de sauvegarde nocturne suit aussi la dernière version (copie Google Drive, corrections…)
+SAUVEGARDE_URL="https://raw.githubusercontent.com/mflahaut317/Mod-Chantier/main/scripts/sauvegarde-monde.sh?t=$(date +%s)"
+NOUVELLE=$(mktemp)
+if curl -fsSL "$SAUVEGARDE_URL" -o "$NOUVELLE" && [ -s "$NOUVELLE" ] && ! cmp -s "$NOUVELLE" ~/sauvegarde-monde.sh; then
+    cp "$NOUVELLE" ~/sauvegarde-monde.sh && chmod +x ~/sauvegarde-monde.sh && echo "Script de sauvegarde mis à jour."
+fi
+rm -f "$NOUVELLE"
+
 # 0. Mot de passe sudo demandé tout de suite (sinon le serveur pourrait rester arrêté si sudo expire)
 sudo -v || { echo "Mot de passe sudo refusé : rien n'a été fait."; exit 1; }
 

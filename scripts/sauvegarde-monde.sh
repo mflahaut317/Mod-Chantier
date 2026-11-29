@@ -1,5 +1,7 @@
 #!/bin/bash
-# Sauvegarde quotidienne du monde de la survie vers le disque dur, en gardant les 7 derniers jours.
+# Sauvegarde quotidienne du monde de la survie vers le disque dur, en gardant les 7 derniers jours,
+# puis copie sur Google Drive (dossier « Pixel Potes - sauvegardes », 3 derniers jours) si rclone est configuré
+# avec un accès nommé « gdrive ».
 # Fonctionne serveur allumé : l'écriture du monde est suspendue le temps de la copie (save-off / save-on).
 #
 #   ~/sauvegarde-monde.sh            -> sauvegarde maintenant
@@ -9,6 +11,8 @@ set -uo pipefail
 SERVEUR=~/survie
 DESTINATION=/mnt/sauvegardes/minecraft
 GARDER_JOURS=7
+DRIVE="gdrive:Pixel Potes - sauvegardes"
+GARDER_JOURS_DRIVE=3
 
 # Nom du dossier du monde (level-name dans server.properties, « world » par défaut)
 MONDE=$(grep -E '^level-name=' "$SERVEUR/server.properties" 2>/dev/null | cut -d= -f2- | tr -d '\r')
@@ -48,3 +52,13 @@ fi
 find "$DESTINATION" -name 'survie-*.tar.gz' -mtime +$GARDER_JOURS -delete
 
 echo "$(date '+%F %T') OK : $FICHIER ($(du -h "$FICHIER" | cut -f1))"
+
+# 5. Copie hors du portable : Google Drive (si rclone est installé et l'accès « gdrive » configuré)
+if command -v rclone >/dev/null && rclone listremotes 2>/dev/null | grep -qx 'gdrive:'; then
+    if rclone copy "$FICHIER" "$DRIVE" --retries 3 2>&1 | tail -n 3; then
+        rclone delete "$DRIVE" --min-age "${GARDER_JOURS_DRIVE}d" --include 'survie-*.tar.gz' 2>/dev/null
+        echo "$(date '+%F %T') OK : copie envoyée sur Google Drive"
+    else
+        echo "$(date '+%F %T') ERREUR : l'envoi sur Google Drive a échoué (la sauvegarde locale est bien là)."
+    fi
+fi
