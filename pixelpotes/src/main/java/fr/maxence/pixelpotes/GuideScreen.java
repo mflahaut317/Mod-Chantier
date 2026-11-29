@@ -76,19 +76,31 @@ public class GuideScreen extends Screen {
 
     private static final Theme THEME = Theme.DEFAUT;
     private final Screen retour;
+    /** Vue obligatoire (première fois) : pas de croix, ni « Passer », ni Échap ; seul « Terminer » ferme le guide. */
+    private final boolean obligatoire;
     private int page = 0;
     private int x0, y0;
 
     public GuideScreen(Screen retour) {
+        this(retour, false);
+    }
+
+    public GuideScreen(Screen retour, boolean obligatoire) {
         super(Component.literal("Guide du serveur"));
         this.retour = retour;
+        this.obligatoire = obligatoire;
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return !obligatoire;
     }
 
     @Override
     protected void init() {
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
-        addRenderableWidget(Bouton.fermer(x0, y0, L, THEME, this::onClose));
+        if (!obligatoire) addRenderableWidget(Bouton.fermer(x0, y0, L, THEME, this::onClose));
         Chapitre c = CHAPITRES[page];
         Theme accent = new Theme(c.couleur(), 0xFF0B1A0E, THEME.panneau(), THEME.carte(), THEME.bord(), THEME.texte(), THEME.doux(),
                 THEME.voile(), THEME.fondImage());
@@ -103,18 +115,22 @@ public class GuideScreen extends Screen {
         r.taille(13);
         r.active = page > 0;
         x -= 5 + lp;
-        if (!derniere) addRenderableWidget(new Bouton(x, yb, lp, hb, "Passer le guide", Bouton.Genre.FILTRE, THEME, this::onClose)).taille(13);
+        if (!derniere && !obligatoire) addRenderableWidget(new Bouton(x, yb, lp, hb, "Passer le guide", Bouton.Genre.FILTRE, THEME, this::onClose)).taille(13);
     }
 
     private void aller(int p) {
-        if (p >= CHAPITRES.length) { onClose(); return; }
+        if (p >= CHAPITRES.length) {
+            if (obligatoire) PixelPotes.guideTermine();
+            minecraft.gui.setScreen(retour);
+            return;
+        }
         page = Math.max(0, p);
         rebuildWidgets();
     }
 
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(retour);
+        if (!obligatoire) minecraft.gui.setScreen(retour);
     }
 
     @Override

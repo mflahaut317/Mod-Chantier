@@ -21,7 +21,11 @@ public class PixelPotes {
 
     private static boolean iconeFaite = false;
 
-    /** Le guide s'ouvre tout seul à la première connexion au serveur (une seule fois par installation). */
+    /**
+     * Le guide s'ouvre tout seul à la connexion au serveur, pour tous les joueurs (anciens et nouveaux), jusqu'à ce qu'il
+     * soit lu en entier (« Terminer »). Changer VERSION_GUIDE le refait voir à tout le monde.
+     */
+    private static final String VERSION_GUIDE = "1";
     private static final java.nio.file.Path GUIDE_VU = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("pixelpotes-guide-vu.txt");
     private static boolean guideAOuvrir = false;
 
@@ -43,9 +47,26 @@ public class PixelPotes {
                 true, net.minecraft.server.packs.repository.Pack.Position.TOP);
     }
 
+    private static boolean guideLu() {
+        try {
+            return java.nio.file.Files.readString(GUIDE_VU).strip().equals("guide=" + VERSION_GUIDE);
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /** Appelé quand le joueur a fini le guide obligatoire : il ne s'ouvrira plus tout seul. */
+    static void guideTermine() {
+        try {
+            java.nio.file.Files.writeString(GUIDE_VU, "guide=" + VERSION_GUIDE + "\n");
+        } catch (java.io.IOException ignored) {
+            // tant pis : il se rouvrira à la prochaine connexion
+        }
+    }
+
     @SubscribeEvent
     static void onConnexion(ClientPlayerNetworkEvent.LoggingIn event) {
-        guideAOuvrir = !java.nio.file.Files.exists(GUIDE_VU);
+        guideAOuvrir = !guideLu();
         Discord.enPartie = true;
         Discord.debutPartie = System.currentTimeMillis() / 1000;
     }
@@ -66,12 +87,7 @@ public class PixelPotes {
         Minecraft mc = Minecraft.getInstance();
         if (guideAOuvrir && mc.player != null && mc.gui.screen() == null && mc.player.tickCount > 40) {
             guideAOuvrir = false;
-            mc.gui.setScreen(new GuideScreen(null));
-            try {
-                java.nio.file.Files.writeString(GUIDE_VU, "Guide du serveur déjà vu : il ne s'ouvre plus tout seul.\n");
-            } catch (java.io.IOException ignored) {
-                // tant pis : il se rouvrira à la prochaine connexion
-            }
+            mc.gui.setScreen(new GuideScreen(null, true));
         }
         if (mc.player == null || mc.player.tickCount % 100 != 0) return;
         var connexion = mc.getConnection();
