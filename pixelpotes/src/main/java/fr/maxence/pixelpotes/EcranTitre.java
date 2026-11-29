@@ -39,6 +39,27 @@ public class EcranTitre extends Screen {
     /** Dernière nouveauté du site (chargée une fois par lancement du jeu). */
     private static volatile String[] nouveaute = null;
     private static boolean nouveauteDemandee = false;
+    private static final String EVENEMENTS = "https://mflahaut317.github.io/pixel-potes/evenements.json";
+
+    /** Prochaine soirée du programme (ou celle en cours), chargée en tâche de fond. */
+    private record Soiree(String titre, String jeu, java.time.OffsetDateTime debut, int dureeH) {
+        boolean enCours() {
+            var m = java.time.OffsetDateTime.now();
+            return !m.isBefore(debut) && m.isBefore(debut.plusHours(dureeH));
+        }
+
+        /** Rejoindre possible : en cours, ou ouverture dans moins de 15 min. */
+        boolean ouverte() {
+            return enCours() || java.time.OffsetDateTime.now().isAfter(debut.minusMinutes(15));
+        }
+    }
+
+    private static volatile Soiree soiree = null;
+    private static boolean soireeDemandee = false;
+    private boolean soireeAffichee = false;
+    private int basNouveaute = 15;
+    /** Le même serveur, joint depuis la maison (le tunnel peut ne pas répondre de l'intérieur). */
+    private ServerData local;
 
     private final Theme theme = Theme.DEFAUT;
     private final ServerStatusPinger pinger = new ServerStatusPinger();
@@ -71,27 +92,107 @@ public class EcranTitre extends Screen {
                 () -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(Discord.INVITATION)))).taille(12);
         if (serveur != null && !pingLance) {
             pingLance = true;
-            ServerData s = serveur;
             debutPing = System.currentTimeMillis();
-            s.setState(ServerData.State.PINGING);
-            Runnable reponse = () -> {
-                if (s.players != null) s.setState(s.protocol == net.minecraft.SharedConstants.getProtocolVersion()
-                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
-            };
-            Thread t = new Thread(() -> {
-                try {
-                    pinger.pingServer(s, reponse, reponse, EventLoopGroupHolder.remote(minecraft.options.useNativeTransport()));
-                } catch (Exception e) {
-                    s.setState(ServerData.State.UNREACHABLE);
-                }
-            }, "Pixel Potes - état du serveur");
-            t.setDaemon(true);
-            t.start();
+            local = new ServerData("Pixel Potes (maison)", "minecraft.local", ServerData.Type.OTHER);
+            pinger(serveur);
+            pinger(local);
+        }
+        if (soiree != null) {
+            soireeAffichee = true;
+            if (soiree.ouverte()) {
+                int xs = width - 15 - 125 + 7;
+                addRenderableWidget(new Bouton(xs, yBoutonSoiree(), 111, 16, "Rejoindre l'événement", Bouton.Genre.PRINCIPAL, theme,
+                        this::rejoindreSoiree)).taille(12);
+            }
+        }
+        if (!soireeDemandee) {
+            soireeDemandee = true;
+            chargerSoiree();
         }
         if (!nouveauteDemandee) {
             nouveauteDemandee = true;
             chargerNouveaute();
         }
+    }
+
+    private void pinger(ServerData s) {
+        s.setState(ServerData.State.PINGING);
+        Runnable reponse = () -> {
+            if (s.players != null) s.setState(s.protocol == net.minecraft.SharedConstants.getProtocolVersion()
+                    ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE);
+        };
+        Thread t = new Thread(() -> {
+            try {
+                pinger.pingServer(s, reponse, reponse, EventLoopGroupHolder.remote(minecraft.options.useNativeTransport()));
+            } catch (Exception e) {
+                s.setState(ServerData.State.UNREACHABLE);
+            }
+        }, "Pixel Potes - état du serveur");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Adresse qui a répondu : la maison en priorité (plus rapide), sinon le tunnel. */
+    private ServerData joignable() {
+        if (local != null && local.state() == ServerData.State.SUCCESSFUL) return local;
+        return serveur;
+    }
+
+    private int yBoutonSoiree() {
+        return basNouveaute + 8 + 7 + 6 + 4 + 8 + 3 + 7 + 6;
+    }
+
+    private void rejoindreSoiree() {
+        // Lu par le mod Événements à l'arrivée sur le serveur : il envoie « /event rejoindre »
+        var fichier = minecraft.gameDirectory.toPath().resolve("config").resolve("pixelpotes.properties");
+        java.util.Properties p = new java.util.Properties();
+        try (var in = java.nio.file.Files.newBufferedReader(fichier)) {
+            p.load(in);
+        } catch (java.io.IOException ignored) {
+            // pas encore de fichier
+        }
+        p.setProperty("rejoindre_evenement", "true");
+        try (var out = java.nio.file.Files.newBufferedWriter(fichier)) {
+            p.store(out, "Pixel Potes");
+        } catch (java.io.IOException ignored) {
+            // tant pis : on rejoint quand même le serveur
+        }
+        jouer();
+    }
+
+    private static void chargerSoiree() {
+        HttpRequest requete = HttpRequest.newBuilder(URI.create(EVENEMENTS + "?t=" + System.currentTimeMillis()))
+                .timeout(Duration.ofSeconds(8)).build();
+        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
+                .sendAsync(requete, HttpResponse.BodyHandlers.ofString())
+                .thenAccept(r -> {
+                    try {
+                        Soiree meilleure = null;
+                        for (var e : JsonParser.parseString(r.body()).getAsJsonArray()) {
+                            JsonObject o = e.getAsJsonObject();
+                            String titre = o.get("titre").getAsString();
+                            if (titre.toLowerCase().contains("test")) continue;
+                            Soiree s = new Soiree(titre, o.has("jeu") ? o.get("jeu").getAsString() : "",
+                                    java.time.OffsetDateTime.parse(o.get("date").getAsString()),
+                                    o.has("duree_h") ? o.get("duree_h").getAsInt() : 3);
+                            if (!java.time.OffsetDateTime.now().isBefore(s.debut().plusHours(s.dureeH()))) continue;
+                            if (meilleure == null || s.debut().isBefore(meilleure.debut())) meilleure = s;
+                        }
+                        soiree = meilleure;
+                    } catch (RuntimeException ignored) {
+                        // programme illisible : pas de carte
+                    }
+                });
+    }
+
+    private static String quand(Soiree s) {
+        if (s.enCours()) return "En cours";
+        var d = s.debut().atZoneSameInstant(java.time.ZoneId.systemDefault());
+        var auj = java.time.LocalDate.now();
+        String jour = d.toLocalDate().equals(auj) ? "Ce soir" : d.toLocalDate().equals(auj.plusDays(1)) ? "Demain"
+                : d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRENCH));
+        if (jour.equals("Ce soir") && d.getHour() < 17) jour = "Aujourd'hui";
+        return Character.toUpperCase(jour.charAt(0)) + jour.substring(1) + " · " + d.getHour() + " h " + String.format("%02d", d.getMinute());
     }
 
     /** Le serveur « Pixel Potes » que le launcher met en tête de la liste des serveurs. */
@@ -107,7 +208,8 @@ public class EcranTitre extends Screen {
             minecraft.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(this));
             return;
         }
-        ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(serveur.ip), serveur, false, null);
+        ServerData cible = joignable();
+        ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(cible.ip), cible, false, null);
     }
 
     private void solo() {
@@ -135,6 +237,8 @@ public class EcranTitre extends Screen {
     @Override
     public void tick() {
         pinger.tick();
+        // La soirée vient d'arriver (chargement en tâche de fond) : on ajoute son bouton
+        if (soiree != null && !soireeAffichee) rebuildWidgets();
     }
 
     @Override
@@ -180,9 +284,13 @@ public class EcranTitre extends Screen {
         String etat;
         int point;
         boolean attente = System.currentTimeMillis() - debutPing < 10_000;
-        ServerData.State s = serveur == null ? ServerData.State.UNREACHABLE : serveur.state();
+        ServerData vu = joignable();
+        ServerData.State s = vu == null ? ServerData.State.UNREACHABLE : vu.state();
+        // Tunnel sans réponse : on attend encore l'essai depuis la maison avant de dire « hors ligne »
+        if (s != ServerData.State.SUCCESSFUL && local != null && local.state() == ServerData.State.PINGING) s = ServerData.State.PINGING;
+        if (s == ServerData.State.UNREACHABLE && local != null && local.state() == ServerData.State.INCOMPATIBLE) s = ServerData.State.INCOMPATIBLE;
         if (s == ServerData.State.SUCCESSFUL) {
-            int n = serveur.players == null ? 0 : serveur.players.online();
+            int n = vu.players == null ? 0 : vu.players.online();
             etat = "En ligne · " + n + (n > 1 ? " joueurs" : " joueur");
             point = theme.accent();
         } else if (s == ServerData.State.INCOMPATIBLE) {
@@ -214,6 +322,28 @@ public class EcranTitre extends Screen {
             for (int i = 0; i < nt; i++, yy += 8) g.text(Kit.police(), lignesTitre.get(i), x + 7, yy - Kit.decalage(14), 0xFFFFFFFF, false);
             yy += 3;
             for (int i = 0; i < nx; i++, yy += 7) g.text(Kit.police(), lignesTexte.get(i), x + 7, yy - Kit.decalage(12), 0xFF8A8F9C, false);
+            if (basNouveaute != y + h) {
+                basNouveaute = y + h;
+                if (soireeAffichee) rebuildWidgets();
+            }
+        }
+        // Prochaine soirée (ou en cours)
+        Soiree ev = soiree;
+        if (ev != null) {
+            int l = 125, x = width - 15 - l, y = basNouveaute + 8;
+            boolean ouverte = ev.ouverte();
+            int h = 7 + 6 + 4 + 8 + 3 + 7 + (ouverte ? 6 + 16 : 0) + 7;
+            Kit.plein(g, x, y, l, h, 0xD10E1118);
+            Kit.contour(g, x, y, l, h, ev.enCours() ? Theme.alpha(theme.accent(), 200) : 0x1AFFFFFF);
+            Kit.ecrire(g, "ÉVÉNEMENT", 11, true, x + 7, y + 7, theme.accent());
+            if (ev.enCours()) {
+                int lp = Kit.largeur("EN COURS", 10, true) + 10;
+                Kit.plein(g, x + l - 7 - lp, y + 5, lp, 10, 0xFFE84D4D);
+                Kit.ecrireCentre(g, "EN COURS", 10, true, x + l - 7 - lp / 2, y + 7, 0xFFFFFFFF);
+            }
+            Kit.ecrire(g, Kit.couper(ev.titre(), 14, true, l - 14), 14, true, x + 7, y + 17, 0xFFFFFFFF);
+            Kit.ecrire(g, Kit.couper(quand(ev) + (ev.jeu().isEmpty() ? "" : " · " + ev.jeu()), 12, false, l - 14), 12, false,
+                    x + 7, y + 28, 0xFF8A8F9C);
         }
         Kit.ecrireDroite(g, "Pixel Potes " + version(), 11, true, width - 8, height - 8, 0x66FFFFFF);
         super.extractRenderState(g, mouseX, mouseY, delta);
