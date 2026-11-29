@@ -79,10 +79,13 @@ public class PixelPotes {
 
     @SubscribeEvent
     static void onEcran(ScreenEvent.Opening event) {
-        if (!enPartie || !fermerEnPartant) return;
-        if (event.getNewScreen() instanceof TitleScreen || event.getNewScreen() instanceof JoinMultiplayerScreen) {
+        if (enPartie && fermerEnPartant
+                && (event.getNewScreen() instanceof TitleScreen || event.getNewScreen() instanceof JoinMultiplayerScreen)) {
             enPartie = false;
             Minecraft.getInstance().stop();
+            return;
         }
+        // Écran titre de Minecraft remplacé par celui de Pixel Potes (maquette VaTitreC)
+        if (event.getNewScreen() instanceof TitleScreen) event.setNewScreen(new EcranTitre());
     }
 }
