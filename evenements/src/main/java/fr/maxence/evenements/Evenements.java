@@ -98,6 +98,13 @@ public class Evenements {
             CacheCache.tick(e.getServer());
             LoupGarou.tick(e.getServer());
             if (e.getServer().getTickCount() % 400 == 0) Programme.verifierHoraires(e.getServer());
+            // Effets de Xaero (minimap, points de passage, carte) : remis toutes les 2 s aux joueurs de l'événement,
+            // car « effect clear » (début de partie, rôles…) les enlève. Retirés au retour en survie (effect clear).
+            if (e.getServer().getTickCount() % 40 == 0) {
+                for (String effet : XAERO_EFFETS) {
+                    Outils.commande(e.getServer(), "effect give @a[tag=" + TAG + "] " + effet + " infinite 0 true");
+                }
+            }
         });
 
         // Dans le monde d'événement personne ne prend de dégâts (pas de mort, pas d'objets perdus)
@@ -246,6 +253,7 @@ public class Evenements {
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7De retour en survie, avec toutes tes affaires."));
         cartesEquitables(joueur, false);
         CacheCache.figer(serveur, nom, false);
+        for (String effet : XAERO_EFFETS) Outils.commande(serveur, "effect clear " + nom + " " + effet);
     }
 
     // Codes lus par Xaero's Minimap / World Map dans le chat (invisibles) : pas de radar ni de mode grotte
@@ -255,6 +263,8 @@ public class Evenements {
     static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o";
     static final String XAERO_SANS_MINIMAP = "§n§o§m§i§n§i§m§a§p";
     static final String XAERO_NORMAL = "§r§e§s§e§t§x§a§e§r§o";
+    /** Effets fournis par Xaero (installé aussi sur le serveur) : plus de minimap ni de joueurs suivis. */
+    static final String[] XAERO_EFFETS = {"xaerominimap:no_minimap", "xaerominimap:no_waypoints", "xaeroworldmap:no_world_map"};
 
     /**
      * En événement : minimap Xaero coupée (plus de radar ni de joueurs suivis) et le joueur disparaît
