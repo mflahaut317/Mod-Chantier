@@ -94,6 +94,7 @@ final class LoupGarou {
         Outils.commande(serveur, "team modify loupgarou nametagVisibility never");
         for (ServerPlayer j : joueurs) Outils.commande(serveur, "team join loupgarou " + j.getScoreboardName());
         passer(serveur, Phase.ROLES);
+        for (ServerPlayer p : serveur.getPlayerList().getPlayers()) Evenements.envoyerEtat(p, false);
         return null;
     }
 
@@ -132,6 +133,7 @@ final class LoupGarou {
         assoir(serveur);
         Outils.commande(serveur, "team remove loupgarou");
         envoyerATous(serveur, false);
+        for (ServerPlayer p : serveur.getPlayerList().getPlayers()) Evenements.envoyerEtat(p, false);
     }
 
     // ---------- Déroulé ----------

@@ -39,7 +39,7 @@ import java.util.Locale;
  *                 /event planifier <jour> <heure> <titre | description>, /event annuler <n>, /event programme,
  *                 /cachecache lancer [chercheur] [secondes] [minutes] [blocs], /cachecache stop
  *                 Cartes : /event carte, /event carte ajouter <nom>, /event carte choisir <nom>, /event carte supprimer <nom>,
- *                          /event carte jeu <nom> <cachecache|loupgarou>
+ *                          /event carte jeu <nom> <cachecache|loupgarou>, /event carte ajouter <nom> [jeu]
  * Console : /event organisateur <pseudo>
  */
 @Mod(Evenements.MODID)
@@ -180,7 +180,7 @@ public class Evenements {
                 new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()),
                         Etat.CARTES.keySet().stream().map(Etat::jeuDe).toList(), Etat.carteActive, preset));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Paquets.Etat(ouvert, Etat.estOrganisateur(j), estAide(j),
-                dedans, dedans && j.isCreative(), CacheCache.enCours(), noms, enLigne, programme, ouvrirEcran));
+                dedans, dedans && j.isCreative(), CacheCache.enCours(), LoupGarou.enCours(), noms, enLigne, programme, ouvrirEcran));
     }
 
     /** Un bouton de l'écran : on exécute la commande correspondante au nom du joueur (mêmes vérifications). */
@@ -258,6 +258,30 @@ public class Evenements {
 
     private static ServerPlayer joueur(CommandContext<CommandSourceStack> ctx) {
         return ctx.getSource().getPlayer();
+    }
+
+    /** /event carte ajouter <nom> [jeu] : la carte part d'ici (jeu : cachecache ou loupgarou). */
+    private static int ajouterCarte(CommandContext<CommandSourceStack> ctx, String jeu) {
+        ServerPlayer j = joueur(ctx);
+        if (j != null && !peutPreparer(j)) {
+            dire(ctx, "§cRéservé aux organisateurs et à leurs invités.");
+            return 0;
+        }
+        if (j == null || !Evenements.estMonde(j.level().dimension())) {
+            dire(ctx, "§cVa d'abord dans le monde d'événement, à l'endroit où les joueurs doivent apparaître.");
+            return 0;
+        }
+        if (jeu != null && !jeu.equals("cachecache") && !jeu.equals("loupgarou")) {
+            dire(ctx, "§cJeu inconnu : cachecache ou loupgarou.");
+            return 0;
+        }
+        String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+        Etat.CARTES.put(nom, new double[]{j.getX(), j.getY(), j.getZ(), j.getYRot()});
+        Etat.CARTES_MONDE.put(nom, j.level().dimension().identifier().toString());
+        if (jeu != null) Etat.CARTES_JEU.put(nom, jeu);
+        choisirCarte(ctx.getSource().getServer(), nom);
+        dire(ctx, "§aCarte §e" + nom + " §aenregistrée : les joueurs apparaîtront ici.");
+        return 1;
     }
 
     private static int lancerLg(CommandContext<CommandSourceStack> ctx, int debat) {
@@ -404,23 +428,10 @@ public class Evenements {
                             return 1;
                         })
                         .then(Commands.literal("ajouter").then(Commands.argument("nom", StringArgumentType.word())
-                                .executes(ctx -> {
-                                    ServerPlayer j = joueur(ctx);
-                                    if (j != null && !peutPreparer(j)) {
-                                        dire(ctx, "§cRéservé aux organisateurs et à leurs invités.");
-                                        return 0;
-                                    }
-                                    if (j == null || !Evenements.estMonde(j.level().dimension())) {
-                                        dire(ctx, "§cVa d'abord dans le monde d'événement, à l'endroit où les joueurs doivent apparaître.");
-                                        return 0;
-                                    }
-                                    String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
-                                    Etat.CARTES.put(nom, new double[]{j.getX(), j.getY(), j.getZ(), j.getYRot()});
-                                    Etat.CARTES_MONDE.put(nom, j.level().dimension().identifier().toString());
-                                    choisirCarte(ctx.getSource().getServer(), nom);
-                                    dire(ctx, "§aCarte §e" + nom + " §aenregistrée : les joueurs apparaîtront ici.");
-                                    return 1;
-                                })))
+                                .executes(ctx -> ajouterCarte(ctx, null))
+                                .then(Commands.argument("jeu", StringArgumentType.word())
+                                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("cachecache", "loupgarou"), b))
+                                        .executes(ctx -> ajouterCarte(ctx, StringArgumentType.getString(ctx, "jeu").toLowerCase(Locale.ROOT))))))
                         .then(Commands.literal("jeu").then(Commands.argument("nom", StringArgumentType.word())
                                 .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Etat.CARTES.keySet(), b))
                                 .then(Commands.argument("jeu", StringArgumentType.word())
@@ -452,7 +463,7 @@ public class Evenements {
                                         dire(ctx, "§cCarte inconnue : " + nom + " (/event carte pour la liste).");
                                         return 0;
                                     }
-                                    if (CacheCache.enCours()) {
+                                    if (CacheCache.enCours() || LoupGarou.enCours()) {
                                         dire(ctx, "§cUne partie est en cours : arrête-la avant de changer de carte.");
                                         return 0;
                                     }

@@ -17,7 +17,7 @@ public final class Paquets {
 
     /** Serveur -> joueur : où en est l'événement (programme en JSON). ouvrir = ouvrir l'écran. */
     public record Etat(boolean ouvert, boolean organisateur, boolean aide, boolean dedans, boolean construction, boolean jeuEnCours,
-                       List<String> participants, List<String> enLigne, String programme, boolean ouvrirEcran) implements CustomPacketPayload {
+                       boolean lgEnCours, List<String> participants, List<String> enLigne, String programme, boolean ouvrirEcran) implements CustomPacketPayload {
         public static final Type<Etat> TYPE = Paquets.type("etat");
         public static final StreamCodec<ByteBuf, Etat> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Etat::ouvert,
@@ -26,6 +26,7 @@ public final class Paquets {
                 ByteBufCodecs.BOOL, Etat::dedans,
                 ByteBufCodecs.BOOL, Etat::construction,
                 ByteBufCodecs.BOOL, Etat::jeuEnCours,
+                ByteBufCodecs.BOOL, Etat::lgEnCours,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Etat::participants,
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Etat::enLigne,
                 ByteBufCodecs.STRING_UTF8, Etat::programme,

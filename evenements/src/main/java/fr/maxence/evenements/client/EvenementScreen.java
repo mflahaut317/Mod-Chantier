@@ -58,6 +58,12 @@ public class EvenementScreen extends Screen {
     // Cache-cache
     private int chercheur = 0; // 0 = au hasard, sinon index dans les participants + 1
     private int secondes = 30, minutes = 5;
+    /** Onglet Jeux : jeu affiché (« cachecache » ou « loupgarou », vide = pas encore choisi) et durée du débat. */
+    private String jeuOnglet = "";
+    private int debat = 90;
+    private static final int ROUGE = 0xFFE84D4D;
+    private static final Theme THEME_LG = new Theme(ROUGE, 0xFFFFFFFF, 0xD8161922, 0x10FFFFFF, 0x22FFFFFF, 0xFFFFFFFF,
+            0xFF8A8F9C, 0x00000000, null);
     private static boolean blocs;
     private static String dernierPreset = "";
     private String nomCarte = "";
@@ -548,31 +554,49 @@ public class EvenementScreen extends Screen {
             if (r.containsKey("mode")) blocs = "blocs".equals(r.get("mode"));
             try { if (r.containsKey("s")) secondes = Integer.parseInt(r.get("s")); } catch (NumberFormatException ignored) { }
             try { if (r.containsKey("m")) minutes = Integer.parseInt(r.get("m")); } catch (NumberFormatException ignored) { }
+            try { if (r.containsKey("d")) debat = Integer.parseInt(r.get("d")); } catch (NumberFormatException ignored) { }
+            if (r.containsKey("jeu")) jeuOnglet = r.get("jeu");
         }
+        if (e.lgEnCours()) jeuOnglet = "loupgarou";
+        else if (e.jeuEnCours()) jeuOnglet = "cachecache";
+        if (jeuOnglet.isEmpty()) jeuOnglet = "cachecache";
+        // Choix du jeu (le bouton Loup-Garou est rouge, comme ses écrans)
+        bouton(Bouton.Genre.ONGLET, "Cache-cache", G + 1, 37, 69, 15, b -> { jeuOnglet = "cachecache"; rebuildWidgets(); })
+                .choisi(jeuOnglet.equals("cachecache"));
+        Theme normal = theme;
+        theme = THEME_LG;
+        bouton(Bouton.Genre.ONGLET, "Loup-Garou", G + 72, 37, 69, 15, b -> { jeuOnglet = "loupgarou"; rebuildWidgets(); })
+                .choisi(jeuOnglet.equals("loupgarou"));
+        if (jeuOnglet.equals("loupgarou")) {
+            initLoupGarou(e);
+            theme = normal;
+            return;
+        }
+        theme = normal;
         List<String> noms = e.participants();
         if (chercheur > noms.size()) chercheur = 0;
         int lc = (LG - 5) / 2;
         List<String> joueursChoix = new ArrayList<>();
         joueursChoix.add("Au hasard");
         joueursChoix.addAll(noms);
-        deroulant("Chercheur", chercheur == 0 ? "Au hasard" : noms.get(chercheur - 1), G, 51, lc, 28, joueursChoix, chercheur,
+        deroulant("Chercheur", chercheur == 0 ? "Au hasard" : noms.get(chercheur - 1), G, 57, lc, 28, joueursChoix, chercheur,
                 i -> { chercheur = i; rebuildWidgets(); });
-        deroulant("Mode", blocs ? "Blocs (Prop Hunt)" : "Classique", G + lc + 5, 51, lc, 28,
+        deroulant("Mode", blocs ? "Blocs (Prop Hunt)" : "Classique", G + lc + 5, 57, lc, 28,
                 List.of("Classique", "Blocs (Prop Hunt)"), blocs ? 1 : 0, i -> { blocs = i == 1; rebuildWidgets(); }).choisi(blocs);
         var cartes = Recu.cartes;
         List<String> liste = cartes.de("cachecache"); // onglet Jeux = cache-cache : ses cartes seulement
-        deroulant("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 84, lc, 28, liste,
+        deroulant("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 90, lc, 28, liste,
                 liste.indexOf(cartes.active()), i -> commande("event carte choisir " + liste.get(i)))
-                .actif(!liste.isEmpty() && !e.jeuEnCours());
+                .actif(!liste.isEmpty() && !e.jeuEnCours() && !e.lgEnCours());
         int xt = G + lc + 5;
-        petit("−", xt + 6, 98, () -> { secondes = Math.max(5, secondes - 5); rebuildWidgets(); });
-        petit("+", xt + 42, 98, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
-        petit("−", xt + 64, 98, () -> { minutes = Math.max(1, minutes - 1); rebuildWidgets(); });
-        petit("+", xt + 106, 98, () -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
-        nombre(xt + 18, 98, 23, 11, secondes, 11, " s", 5, 300, v -> secondes = v);
-        nombre(xt + 76, 98, 29, 11, minutes, 11, " min", 1, 60, v -> minutes = v);
-        champ(G, 128, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
-        bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 128, 48, 16, b -> {
+        petit("−", xt + 6, 104, () -> { secondes = Math.max(5, secondes - 5); rebuildWidgets(); });
+        petit("+", xt + 42, 104, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
+        petit("−", xt + 64, 104, () -> { minutes = Math.max(1, minutes - 1); rebuildWidgets(); });
+        petit("+", xt + 106, 104, () -> { minutes = Math.min(60, minutes + 1); rebuildWidgets(); });
+        nombre(xt + 18, 104, 23, 11, secondes, 11, " s", 5, 300, v -> secondes = v);
+        nombre(xt + 76, 104, 29, 11, minutes, 11, " min", 1, 60, v -> minutes = v);
+        champ(G, 134, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
+        bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 134, 48, 16, b -> {
             String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
             if (n.isEmpty()) return;
             commande("event carte ajouter " + n);
@@ -581,8 +605,32 @@ public class EvenementScreen extends Screen {
         bouton(Bouton.Genre.PRINCIPAL, "Lancer la partie", G, 217, LG - 55, 23, b -> {
             String qui = chercheur == 0 ? "hasard" : noms.get(chercheur - 1);
             commande("cachecache lancer " + qui + " " + secondes + " " + minutes + (blocs ? " blocs" : ""));
-        }).actif(!e.jeuEnCours() && noms.size() >= 2);
+        }).actif(!e.jeuEnCours() && !e.lgEnCours() && noms.size() >= 2);
         bouton(Bouton.Genre.SECONDAIRE, "Arrêter", G + LG - 50, 217, 50, 23, b -> commande("cachecache stop")).actif(e.jeuEnCours());
+    }
+
+
+    private void initLoupGarou(Paquets.Etat e) {
+        int lc = (LG - 5) / 2, xt = G + lc + 5;
+        List<String> liste = Recu.cartes.de("loupgarou");
+        String active = Recu.cartes.active();
+        boolean carteLg = liste.contains(active);
+        boolean libre = !e.lgEnCours() && !e.jeuEnCours();
+        deroulant("Carte", carteLg ? active : liste.isEmpty() ? "Aucune" : "À choisir", G, 57, lc, 28, liste,
+                liste.indexOf(active), i -> commande("event carte choisir " + liste.get(i)))
+                .actif(!liste.isEmpty() && libre);
+        petit("−", xt + 6, 71, () -> { debat = Math.max(30, debat - 15); rebuildWidgets(); }).actif(libre);
+        petit("+", xt + 72, 71, () -> { debat = Math.min(600, debat + 15); rebuildWidgets(); }).actif(libre);
+        champ(G, 160, LG - 53, 16, nomCarte, "Nom de la nouvelle carte", 24, v -> nomCarte = v);
+        bouton(Bouton.Genre.SECONDAIRE, "Enregistrer ici", G + LG - 48, 160, 48, 16, b -> {
+            String n = nomCarte.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_-]", "");
+            if (n.isEmpty()) return;
+            commande("event carte ajouter " + n + " loupgarou");
+            nomCarte = "";
+        }).taille(11).actif(e.dedans());
+        bouton(Bouton.Genre.PRINCIPAL, "Lancer la partie", G, 217, LG - 55, 23, b -> commande("lg lancer " + debat))
+                .actif(libre && carteLg && e.participants().size() >= 4);
+        bouton(Bouton.Genre.SECONDAIRE, "Arrêter", G + LG - 50, 217, 50, 23, b -> commande("lg stop")).actif(e.lgEnCours());
     }
 
     // ---------- Dessin ----------
@@ -701,11 +749,21 @@ public class EvenementScreen extends Screen {
             }
             case JEUX -> {
                 int lc = (LG - 5) / 2;
-                Kit.carte(g, x + G + lc + 5, y + 84, lc, 28, false, theme);
-                Kit.plein(g, x + G, y + 128, LG - 53, 16, 0x59000000);
-                Kit.contour(g, x + G, y + 128, LG - 53, 16, 0x1AFFFFFF);
+                Kit.plein(g, x + G, y + 36, 142, 17, 0x4D000000); // choix du jeu
                 colonneJoueurs(g, e);
-                Kit.plein(g, x + XD + 7, y + BAS - 35, LD - 14, 28, Theme.alpha(theme.accent(), 26));
+                if (jeuOnglet.equals("loupgarou")) {
+                    Kit.carte(g, x + G + lc + 5, y + 57, lc, 28, false, theme);
+                    Kit.plein(g, x + G, y + 90, LG, 54, Theme.alpha(ROUGE, 22));
+                    Kit.contour(g, x + G, y + 90, LG, 54, Theme.alpha(ROUGE, 80));
+                    Kit.plein(g, x + G, y + 160, LG - 53, 16, 0x59000000);
+                    Kit.contour(g, x + G, y + 160, LG - 53, 16, 0x1AFFFFFF);
+                    Kit.plein(g, x + XD + 7, y + BAS - 45, LD - 14, 38, Theme.alpha(ROUGE, 26));
+                } else {
+                    Kit.carte(g, x + G + lc + 5, y + 90, lc, 28, false, theme);
+                    Kit.plein(g, x + G, y + 134, LG - 53, 16, 0x59000000);
+                    Kit.contour(g, x + G, y + 134, LG - 53, 16, 0x1AFFFFFF);
+                    Kit.plein(g, x + XD + 7, y + BAS - 35, LD - 14, 28, Theme.alpha(theme.accent(), 26));
+                }
             }
         }
     }
@@ -810,14 +868,80 @@ public class EvenementScreen extends Screen {
     private void textesJeux(GuiGraphicsExtractor g, Paquets.Etat e) {
         int x = x0, y = y0;
         int lc = (LG - 5) / 2, xt = x + G + lc + 5;
-        Kit.section(g, e.jeuEnCours() ? "Cache-cache · partie en cours" : "Cache-cache", x + G, y + HAUT, theme);
-        Kit.ecrire(g, "Temps", 11, false, xt + 6, y + 90, theme.doux());
-        Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 120, theme.doux());
+        if (jeuOnglet.equals("loupgarou")) {
+            textesLoupGarou(g, e);
+            return;
+        }
+        if (e.jeuEnCours()) Kit.ecrire(g, "Partie en cours", 11, true, x + G + 150, y + 41, theme.accent());
+        Kit.ecrire(g, "Temps", 11, false, xt + 6, y + 96, theme.doux());
+        Kit.ecrire(g, "Nouvelle carte", 11, false, x + G, y + 126, theme.doux());
         listeJoueurs(g, e, "prêt");
         String aide = e.participants().size() < 2 ? "Il faut au moins 2 joueurs dans le monde d'événement."
                 : blocs ? "Clic droit sur un bloc pour le copier. Accroupis-toi pour te figer."
                 : "Un coup de poing sur un caché = trouvé !";
         Kit.paragraphe(g, aide, 11, x + XD + 12, y + BAS - 30, LD - 24, 0xFFE9E0C4);
+    }
+
+
+    private void textesLoupGarou(GuiGraphicsExtractor g, Paquets.Etat e) {
+        int x = x0, y = y0;
+        int lc = (LG - 5) / 2, xt = x + G + lc + 5;
+        if (e.lgEnCours()) Kit.ecrire(g, "Partie en cours", 11, true, x + G + 150, y + 41, ROUGE);
+        Kit.ecrire(g, "Débat du jour", 11, false, xt + 6, y + 63, theme.doux());
+        String duree = debat >= 60 ? (debat / 60) + " min" + (debat % 60 == 0 ? "" : String.format(Locale.ROOT, " %02d", debat % 60)) : debat + " s";
+        Kit.ecrireCentre(g, duree, 12, true, xt + 45, y + 73, theme.texte());
+        // Rôles qui seront distribués (même tirage que le serveur)
+        int n = e.participants().size();
+        int calcul = Math.max(4, n);
+        int loups = Math.max(1, calcul / 4);
+        List<String[]> roles = new ArrayList<>();
+        roles.add(new String[]{"loup", "Loup-Garou", loups > 1 ? "×" + loups : ""});
+        roles.add(new String[]{"voyante", "Voyante", ""});
+        if (calcul >= 5) roles.add(new String[]{"sorciere", "Sorcière", ""});
+        if (calcul >= 6) roles.add(new String[]{"chasseur", "Chasseur", ""});
+        int villageois = calcul - loups - 1 - (calcul >= 5 ? 1 : 0) - (calcul >= 6 ? 1 : 0);
+        if (villageois > 0) roles.add(new String[]{"villageois", "Villageois", villageois > 1 ? "×" + villageois : ""});
+        Kit.ecrire(g, "Rôles distribués", 12, true, x + G + 7, y + 95, theme.texte());
+        Kit.ecrireDroite(g, n < 4 ? "exemple pour 4 joueurs" : n + " joueurs · tirés au hasard", 10, false, x + G + LG - 7, y + 96, theme.doux());
+        for (int i = 0; i < roles.size(); i++) {
+            String[] r = roles.get(i);
+            int cx = x + G + 22 + i * 40;
+            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(fr.maxence.evenements.Evenements.MODID, "textures/gui/lg/role_" + r[0] + ".png"),
+                    cx - 10, y + 105, 0f, 0f, 20, 27, 220, 300, 220, 300);
+            Kit.contour(g, cx - 10, y + 105, 20, 27, 0x40FFFFFF);
+            if (!r[2].isEmpty()) {
+                int lb = Kit.largeur(r[2], 9, true) + 6;
+                Kit.plein(g, cx + 12 - lb, y + 102, lb, 9, ROUGE);
+                Kit.ecrireCentre(g, r[2], 9, true, cx + 12 - lb / 2, y + 103, 0xFFFFFFFF);
+            }
+            Kit.ecrireCentre(g, r[1], 9, true, cx, y + 135, 0xFFD7D8DA);
+        }
+        Kit.ecrire(g, "Nouvelle carte de Loup-Garou", 11, false, x + G, y + 152, theme.doux());
+        // Joueurs, avec leur tête
+        int jx = x + XD + 7, jy = y + HAUT + 7;
+        Kit.ecrire(g, "JOUEURS · EN CERCLE", 11, true, jx, jy, theme.doux());
+        String moi = minecraft != null && minecraft.player != null ? minecraft.player.getScoreboardName() : "";
+        int i = 0;
+        for (String nom : e.participants()) {
+            if (i >= 12) break;
+            int yl = jy + 13 + i * 11;
+            var connexion = minecraft == null ? null : minecraft.getConnection();
+            var info = connexion == null ? null : connexion.getPlayerInfo(nom);
+            if (info != null) net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, info.getSkin(), jx, yl - 1, 8, 0xFFFFFFFF);
+            else Kit.plein(g, jx, yl - 1, 8, 8, 0xFF3A4656);
+            Kit.ecrire(g, Kit.couper(nom, 12, true, LD - 60), 12, true, jx + 11, yl, theme.texte());
+            boolean orga = nom.equals(moi) && e.organisateur();
+            Kit.ecrireDroite(g, orga ? "organise" : nom.equals(moi) ? "toi" : "prêt", 12, false, jx + LD - 14, yl, orga ? ROUGE : theme.doux());
+            i++;
+        }
+        if (e.participants().isEmpty()) Kit.ecrire(g, "Personne pour l'instant", 11, false, jx, jy + 13, theme.doux());
+        boolean carteLg = Recu.cartes.de("loupgarou").contains(Recu.cartes.active());
+        String aide = e.lgEnCours() ? "Partie en cours. F7 ouvre l'écran du jeu."
+                : n < 4 ? "Il faut au moins 4 joueurs dans le monde d'événement."
+                : !carteLg ? "Choisis une carte de Loup-Garou pour lancer."
+                : "Au lancement, chacun est assis en cercle autour du point de départ. Le débat se fait en vocal sur Discord.";
+        Kit.paragraphe(g, aide, 11, x + XD + 12, y + BAS - 40, LD - 24, 0xFFF1D6D6);
     }
 
     private static int melange(int a, int b, float t) {
