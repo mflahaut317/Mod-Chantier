@@ -151,6 +151,7 @@ public class Evenements {
             if (!(e.getEntity() instanceof ServerPlayer j)) return;
             boolean dedans = Evenements.estMonde(j.level().dimension());
             if (dedans) cartesEquitables(j, true);
+            if (!CacheCache.enCours()) CacheCache.figer(j.level().getServer(), j.getScoreboardName(), false);
             if (ouvert && !Etat.enEvenement(j.level().getServer(), j)) j.sendSystemMessage(invitation());
         });
     }
@@ -243,6 +244,7 @@ public class Evenements {
         Etat.rendre(serveur, joueur);
         joueur.sendSystemMessage(Component.literal("§6[Événement] §7De retour en survie, avec toutes tes affaires."));
         cartesEquitables(joueur, false);
+        CacheCache.figer(serveur, nom, false);
     }
 
     // Codes lus par Xaero's Minimap / World Map dans le chat (invisibles) : pas de radar ni de mode grotte

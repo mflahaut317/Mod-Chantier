@@ -77,7 +77,7 @@ final class CacheCache {
         }
         String nom = chercheur.getScoreboardName();
         Outils.commande(serveur, "effect give " + nom + " minecraft:blindness " + (secondesCache + 2) + " 0 true");
-        Outils.commande(serveur, "effect give " + nom + " minecraft:slowness " + secondesCache + " 255 true");
+        figer(serveur, nom, true); // ni marcher ni sauter (la lenteur laissait avancer en sautant)
 
         Outils.commande(serveur, "bossbar remove " + BARRE);
         Outils.commande(serveur, "bossbar add " + BARRE + " " + Outils.texte("Cache-cache"));
@@ -115,6 +115,10 @@ final class CacheCache {
         if (ticksRestants > 0) return;
         if (phase == Phase.CACHE) {
             phase = Phase.CHERCHE;
+            for (UUID id : CHERCHEURS) {
+                ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+                if (c != null) figer(serveur, c.getScoreboardName(), false);
+            }
             ticksRestants = dureeCherche;
             Outils.commande(serveur, "bossbar set " + BARRE + " max " + Math.max(1, dureeCherche / 20));
             Outils.commande(serveur, "bossbar set " + BARRE + " color red");
@@ -179,6 +183,7 @@ final class CacheCache {
         if (!enCours()) return;
         CACHES.remove(joueur.getUUID());
         CHERCHEURS.remove(joueur.getUUID());
+        figer(serveur, joueur.getScoreboardName(), false);
         Deguisement.retirer(serveur, joueur);
         Outils.commande(serveur, "team leave " + joueur.getScoreboardName());
         Outils.commande(serveur, "bossbar set " + BARRE + " players @a[tag=" + Evenements.TAG + "]");
@@ -205,8 +210,19 @@ final class CacheCache {
         arreter(serveur);
     }
 
+    /** Chercheur bloqué sur place pendant que les autres se cachent : vitesse et saut à zéro (ou remis par défaut). */
+    static void figer(MinecraftServer serveur, String nom, boolean fige) {
+        for (String a : new String[]{"minecraft:movement_speed", "minecraft:jump_strength"}) {
+            Outils.commande(serveur, "attribute " + nom + " " + a + (fige ? " base set 0" : " base reset"));
+        }
+    }
+
     /** Arrête net (sans annonce de gagnant). */
     static void arreter(MinecraftServer serveur) {
+        for (UUID id : CHERCHEURS) {
+            ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+            if (c != null) figer(serveur, c.getScoreboardName(), false);
+        }
         phase = Phase.AUCUNE;
         blocs = false;
         Deguisement.toutRetirer(serveur);
