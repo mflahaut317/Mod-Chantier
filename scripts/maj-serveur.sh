@@ -114,16 +114,20 @@ grep -q "$SHA" "$SERVEUR/start.sh" || echo "Attention : adresse du pack introuva
 # 3. Arrêt propre du serveur (sauvegarde du monde)
 if screen -list | grep -q '\.mc\b'; then
     echo "Arrêt du serveur (sauvegarde du monde)…"
+    ANCIEN=$(pgrep -f 'neoforge.*nogui' | head -1 || true)
     screen -S mc -p 0 -X stuff "stop$(printf '\r')"
+    # On attend la fin de CE processus (systemd peut en relancer un nouveau aussitôt)
     for i in $(seq 1 90); do
-        pgrep -f 'neoforge.*nogui' >/dev/null || break
+        [ -n "$ANCIEN" ] && kill -0 "$ANCIEN" 2>/dev/null || break
         sleep 1
     done
-    if pgrep -f 'neoforge.*nogui' >/dev/null; then
+    if [ -n "$ANCIEN" ] && kill -0 "$ANCIEN" 2>/dev/null; then
         echo "Le serveur ne s'est pas arrêté après 90 s. Rien n'a été redémarré : vérifie avec screen -r mc"
         exit 1
     fi
 fi
+# Le monde est sauvegardé : on coupe le service (et un éventuel serveur relancé tout seul par systemd)
+sudo systemctl stop minecraft
 
 # 4. Nettoyage : le serveur retéléchargera les bonnes versions via packwiz au démarrage
 for MOD in "${MODS[@]}"; do rm -f "$SERVEUR"/mods/"${MOD%%:*}"-*.jar; done
