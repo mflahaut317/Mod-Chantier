@@ -300,10 +300,10 @@ final class CacheCache {
                 : restants + " caché" + (restants > 1 ? "s" : "") + " jamais trouvé" + (restants > 1 ? "s" : "") + " en " + minutesSoiree + " min";
         String suivant = "Manche " + (manche + 1) + " dans " + ENTRE_MANCHES + " s · "
                 + (carteHasard ? "carte tirée au hasard : " : "carte : ") + carteSuivante;
+        attente = ENTRE_MANCHES * 20;
         envoyerVictoire(serveur, new Paquets.Victoire("MANCHE " + manche + " / " + manches + " · " + carte.toUpperCase(java.util.Locale.ROOT),
                 chercheursGagnent ? "LES CHERCHEURS GAGNENT !" : "LES CACHÉS GAGNENT !", sous,
                 chercheursGagnent ? 0xFFE84D4D : 0xFF5BD16B, gagnants, classement(), suivant, false, ENTRE_MANCHES));
-        attente = ENTRE_MANCHES * 20;
     }
 
     private static void mancheSuivante(MinecraftServer serveur) {
@@ -336,7 +336,15 @@ final class CacheCache {
     }
 
     private static void envoyerVictoire(MinecraftServer serveur, Paquets.Victoire v) {
-        for (ServerPlayer j : Etat.participants(serveur)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, v);
+        // Un joueur resté sur une vieille version du mod ne connaît pas ce message : on ne lui envoie pas
+        // (sinon erreur, et la manche suivante n'était jamais programmée).
+        for (ServerPlayer j : Etat.participants(serveur)) {
+            try {
+                if (j.connection.hasChannel(Paquets.Victoire.TYPE)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, v);
+            } catch (RuntimeException e) {
+                Evenements.LOGGER.warn("Écran de victoire non envoyé à {}", j.getScoreboardName(), e);
+            }
+        }
     }
 
     /** De vraies fusées en l'air (haut, pour ne blesser personne) autour de chaque joueur. */
