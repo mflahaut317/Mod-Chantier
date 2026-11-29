@@ -66,6 +66,9 @@ public class EcranTitre extends Screen {
         int lg = Kit.largeur("Guide du serveur", 12, true) + 16;
         addRenderableWidget(new Bouton(20, 45, lg, 16, "Guide du serveur", Bouton.Genre.SECONDAIRE, theme,
                 () -> minecraft.gui.setScreen(new GuideScreen(this)))).taille(12);
+        int ld = Kit.largeur("Discord", 12, true) + 16;
+        addRenderableWidget(new Bouton(20 + lg + 5, 45, ld, 16, "Discord", Bouton.Genre.SECONDAIRE, theme,
+                () -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(Discord.INVITATION)))).taille(12);
         if (serveur != null && !pingLance) {
             pingLance = true;
             ServerData s = serveur;

@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
  * (\\.\pipe\discord-ipc-N sous Windows). Si Discord n'est pas ouvert, on réessaie plus tard, sans rien casser.
  */
 final class Discord {
+    /** Invitation au serveur Discord Pixel Potes (sans expiration). */
+    public static final String INVITATION = "https://discord.gg/fHPfyE9eMa";
+
     private Discord() {}
 
     private static final String APPLICATION = "1576213736744812755";
@@ -83,7 +86,8 @@ final class Discord {
             a.append("\"details\":\"Dans les menus\",");
         }
         a.append("\"assets\":{\"large_image\":\"logo\",\"large_text\":\"Pixel Potes\"},");
-        a.append("\"buttons\":[{\"label\":\"Rejoindre la survie\",\"url\":\"").append(SITE).append("\"}]");
+        a.append("\"buttons\":[{\"label\":\"Rejoindre la survie\",\"url\":\"").append(SITE)
+                .append("\"},{\"label\":\"Discord Pixel Potes\",\"url\":\"").append(INVITATION).append("\"}]");
         a.append("}");
         return a.toString();
     }
