@@ -40,6 +40,9 @@ final class CacheCache {
     private static int ticksRestants;
     private static int dureeCherche;
     private static boolean brillent;
+    /** Cachés qui brillent en ce moment (chercheur proche ou fin de partie). */
+    private static final Set<UUID> BRILLANTS = new LinkedHashSet<>();
+    private static final int DISTANCE_BRILLE = 5, FIN_BRILLANTE = 10;
     private static boolean blocs; // mode « blocs » : les cachés se déguisent en blocs (Prop Hunt)
 
     static boolean enCours() {
@@ -119,6 +122,7 @@ final class CacheCache {
         dureeCherche = minutes * 60 * 20;
         ticksRestants = secondesCache * 20;
         brillent = false;
+        BRILLANTS.clear();
         blocs = modeBlocs;
         phase = Phase.CACHE;
         Deguisement.toutRetirer(serveur);
@@ -176,6 +180,7 @@ final class CacheCache {
         if (blocs) Deguisement.tick(serveur);
         ticksRestants--;
         if (ticksRestants % 20 == 0) majBarre(serveur);
+        if (phase == Phase.CHERCHE && ticksRestants % 5 == 0) brillance(serveur);
         if (ticksRestants > 0) return;
         if (phase == Phase.CACHE) {
             phase = Phase.CHERCHE;
@@ -203,16 +208,38 @@ final class CacheCache {
         Outils.commande(serveur, "bossbar set " + BARRE + " name " + Outils.texte(titre));
         Outils.commande(serveur, "bossbar set " + BARRE + " value " + s);
         Outils.commande(serveur, "bossbar set " + BARRE + " players @a[tag=" + Evenements.TAG + "]");
-        // Dernière minute : les cachés brillent pour relancer la fin de partie
-        if (phase == Phase.CHERCHE && !brillent && s <= 60 && dureeCherche > 60 * 20) {
+        // 10 dernières secondes : annonce (les cachés brillent en continu, voir brillance())
+        if (phase == Phase.CHERCHE && !brillent && s <= FIN_BRILLANTE) {
             brillent = true;
-            for (UUID id : CACHES) {
-                ServerPlayer j = serveur.getPlayerList().getPlayer(id);
-                if (j != null) Outils.commande(serveur, "effect give " + j.getScoreboardName() + " minecraft:glowing 70 0 true");
+            Outils.titre(Etat.participants(serveur), "§e" + FIN_BRILLANTE + " dernières secondes !", "§7Les cachés brillent");
+        }
+    }
+
+    /**
+     * Brillance des cachés (vue par tout le monde) : un caché brille quand un chercheur passe à moins de
+     * DISTANCE_BRILLE blocs, et tous brillent en continu pendant les FIN_BRILLANTE dernières secondes.
+     */
+    private static void brillance(MinecraftServer serveur) {
+        boolean fin = ticksRestants <= FIN_BRILLANTE * 20;
+        for (UUID id : CACHES) {
+            ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+            if (c == null) continue;
+            boolean proche = fin;
+            if (!proche) {
+                for (UUID ch : CHERCHEURS) {
+                    ServerPlayer p = serveur.getPlayerList().getPlayer(ch);
+                    if (p != null && p.level() == c.level() && p.distanceToSqr(c) <= DISTANCE_BRILLE * DISTANCE_BRILLE) { proche = true; break; }
+                }
             }
-            if (blocs) Deguisement.briller(serveur);
-            List<ServerPlayer> joueurs = Etat.participants(serveur);
-            Outils.titre(joueurs, "§eDernière minute !", "§7Les cachés brillent maintenant");
+            boolean avant = BRILLANTS.contains(id);
+            if (proche == avant) continue;
+            if (proche) BRILLANTS.add(id); else BRILLANTS.remove(id);
+            if (blocs && Deguisement.deguise(c)) {
+                Deguisement.briller(serveur, c, proche); // seul le bloc brille (pas la silhouette du joueur invisible)
+            } else {
+                Outils.commande(serveur, proche ? "effect give " + c.getScoreboardName() + " minecraft:glowing infinite 0 true"
+                        : "effect clear " + c.getScoreboardName() + " minecraft:glowing");
+            }
         }
     }
 

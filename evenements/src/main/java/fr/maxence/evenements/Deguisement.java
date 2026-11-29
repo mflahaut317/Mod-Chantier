@@ -201,13 +201,10 @@ final class Deguisement {
         b.murPos = cale;
     }
 
-    /** Dernière minute : les blocs déguisés brillent aussi. */
-    static void briller(MinecraftServer serveur) {
-        for (Bloc b : BLOCS.values()) {
-            if (b.entite != null && !b.entite.isRemoved()) {
-                Outils.commande(serveur, "data merge entity " + b.entite.getStringUUID() + " {Glowing:1b}");
-            }
-        }
+    /** Le bloc d'un caché brille (chercheur proche, fin de partie) ou s'éteint. */
+    static void briller(MinecraftServer serveur, ServerPlayer j, boolean brille) {
+        Bloc b = BLOCS.get(j.getUUID());
+        if (b != null && b.entite != null && !b.entite.isRemoved()) b.entite.setGlowingTag(brille);
     }
 
     /** Le joueur redevient lui-même (trouvé, parti, fin de partie). */
