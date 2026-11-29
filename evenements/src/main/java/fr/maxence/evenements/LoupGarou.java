@@ -82,10 +82,10 @@ final class LoupGarou {
             ROLES.put(j.getUUID(), paquet.get(i));
             NOMS.put(j.getUUID(), j.getScoreboardName());
             VIVANTS.add(j.getUUID());
-            Evenements.versApparition(serveur, j);
             Outils.commande(serveur, "gamemode adventure " + j.getScoreboardName());
             Outils.commande(serveur, "effect clear " + j.getScoreboardName());
         }
+        assoir(serveur);
         potionVie = potionMort = true;
         nuit = 0;
         gagnants = "";
@@ -95,6 +95,27 @@ final class LoupGarou {
         for (ServerPlayer j : joueurs) Outils.commande(serveur, "team join loupgarou " + j.getScoreboardName());
         passer(serveur, Phase.ROLES);
         return null;
+    }
+
+    /**
+     * Sièges en cercle : chaque joueur (dans l'ordre du tirage) est placé autour du point de départ
+     * de la carte, tourné vers le centre. Rayon : 3 blocs minimum, ~1,5 bloc entre deux voisins.
+     */
+    private static void assoir(MinecraftServer serveur) {
+        List<UUID> places = new ArrayList<>(ROLES.keySet());
+        int n = places.size();
+        double rayon = Math.max(3.0, n * 1.5 / (2 * Math.PI));
+        for (int i = 0; i < n; i++) {
+            ServerPlayer j = serveur.getPlayerList().getPlayer(places.get(i));
+            if (j == null) continue;
+            double a = 2 * Math.PI * i / n;
+            double x = Etat.spawnX + rayon * Math.cos(a);
+            double z = Etat.spawnZ + rayon * Math.sin(a);
+            // regard vers le centre : direction (-cos a, -sin a) ; en Minecraft, regard = (-sin yaw, cos yaw)
+            float yaw = (float) Math.toDegrees(Math.atan2(Math.cos(a), -Math.sin(a)));
+            Outils.commande(serveur, String.format(java.util.Locale.ROOT, "execute in %s run tp %s %.3f %.3f %.3f %.1f 0",
+                    Etat.spawnMonde, j.getScoreboardName(), x, Etat.spawnY, z, yaw));
+        }
     }
 
     static void arreter(MinecraftServer serveur) {
@@ -107,8 +128,8 @@ final class LoupGarou {
             Outils.commande(serveur, "effect clear " + j.getScoreboardName());
             Outils.commande(serveur, "effect give " + j.getScoreboardName() + " minecraft:saturation infinite 0 true");
             Outils.commande(serveur, "gamemode adventure " + j.getScoreboardName());
-            Evenements.versApparition(serveur, j);
         }
+        assoir(serveur);
         Outils.commande(serveur, "team remove loupgarou");
         envoyerATous(serveur, false);
     }

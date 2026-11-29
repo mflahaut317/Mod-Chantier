@@ -43,10 +43,19 @@ public final class Paquets {
     }
 
     /** Serveur -> joueur : cartes enregistrées, carte active ("" = aucune) et jeu préparé pour la soirée. */
-    public record Cartes(List<String> noms, String active, String preset) implements CustomPacketPayload {
+    /** jeux : le jeu de chaque carte, dans le même ordre que noms. */
+    public record Cartes(List<String> noms, List<String> jeux, String active, String preset) implements CustomPacketPayload {
+        /** Les cartes d'un jeu, dans l'ordre. */
+        public List<String> de(String jeu) {
+            List<String> l = new java.util.ArrayList<>();
+            for (int i = 0; i < noms.size(); i++) if (i < jeux.size() && jeux.get(i).equals(jeu)) l.add(noms.get(i));
+            return l;
+        }
+
         public static final Type<Cartes> TYPE = Paquets.type("cartes");
         public static final StreamCodec<ByteBuf, Cartes> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Cartes::noms,
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Cartes::jeux,
                 ByteBufCodecs.STRING_UTF8, Cartes::active,
                 ByteBufCodecs.STRING_UTF8, Cartes::preset,
                 Cartes::new);

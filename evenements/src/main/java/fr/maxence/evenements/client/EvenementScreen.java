@@ -430,12 +430,20 @@ public class EvenementScreen extends Screen {
         champ(170, 51, 90, 18, titre, "Soirée cache-cache", 60, v -> titre = v);
         champ(265, 51, 134, 18, description, "Venez nombreux !", 200, v -> description = v);
         // Jeu préparé
-        boolean jeu = !jeuPrevu.isEmpty();
-        List<String> cartes = Recu.cartes.noms();
-        carte("Jeu", jeu ? "Cache-cache" : "Aucun", 170, 86, 112, 28, () -> {
-            jeuPrevu = jeu ? "" : "cachecache";
+        boolean aJeu = !jeuPrevu.isEmpty();
+        boolean jeu = "cachecache".equals(jeuPrevu); // réglages propres au cache-cache (mode, temps)
+        // Seules les cartes rattachées au jeu choisi sont proposées
+        List<String> cartes = aJeu ? Recu.cartes.de(jeuPrevu) : List.of();
+        if (!cartes.contains(cartePrevue)) cartePrevue = "";
+        // Clic : Cache-cache → Loup-Garou → Aucun → Cache-cache
+        carte("Jeu", aJeu ? nomDuJeu(jeuPrevu) : "Aucun", 170, 86, 112, 28, () -> {
+            jeuPrevu = switch (jeuPrevu) {
+                case "cachecache" -> "loupgarou";
+                case "loupgarou" -> "";
+                default -> "cachecache";
+            };
             rebuildWidgets();
-        }).choisi(jeu);
+        }).choisi(aJeu);
         deroulant("Mode", blocsPrevu ? "Blocs (Prop Hunt)" : "Classique", 287, 86, 112, 28,
                 List.of("Classique", "Blocs (Prop Hunt)"), blocsPrevu ? 1 : 0, i -> { blocsPrevu = i == 1; rebuildWidgets(); }).actif(jeu);
         List<String> choixCartes = new ArrayList<>();
@@ -443,7 +451,7 @@ public class EvenementScreen extends Screen {
         choixCartes.addAll(cartes);
         deroulant("Carte", cartePrevue.isEmpty() ? "Celle du moment" : cartePrevue, 170, 119, 112, 28, choixCartes,
                 cartePrevue.isEmpty() ? 0 : cartes.indexOf(cartePrevue) + 1,
-                i -> { cartePrevue = i == 0 ? "" : cartes.get(i - 1); rebuildWidgets(); }).actif(jeu && !cartes.isEmpty());
+                i -> { cartePrevue = i == 0 ? "" : cartes.get(i - 1); rebuildWidgets(); }).actif(aJeu && !cartes.isEmpty());
         petit("−", 293, 133, () -> { secondesPrevues = Math.max(5, secondesPrevues - 5); rebuildWidgets(); }).actif(jeu);
         petit("+", 325, 133, () -> { secondesPrevues = Math.min(300, secondesPrevues + 5); rebuildWidgets(); }).actif(jeu);
         petit("−", 343, 133, () -> { minutesPrevues = Math.max(1, minutesPrevues - 1); rebuildWidgets(); }).actif(jeu);
@@ -509,7 +517,8 @@ public class EvenementScreen extends Screen {
         String d = description.replace("|", "/").replace("\n", " ").trim();
         StringBuilder options = new StringBuilder();
         if (!jeuPrevu.isEmpty()) {
-            options.append("jeu=").append(jeuPrevu).append(";mode=").append(blocsPrevu ? "blocs" : "classique")
+            options.append("jeu=").append(jeuPrevu);
+            if (jeuPrevu.equals("cachecache")) options.append(";mode=").append(blocsPrevu ? "blocs" : "classique")
                     .append(";s=").append(secondesPrevues).append(";m=").append(minutesPrevues);
             if (!cartePrevue.isEmpty()) options.append(";carte=").append(cartePrevue);
         }
@@ -551,7 +560,7 @@ public class EvenementScreen extends Screen {
         deroulant("Mode", blocs ? "Blocs (Prop Hunt)" : "Classique", G + lc + 5, 51, lc, 28,
                 List.of("Classique", "Blocs (Prop Hunt)"), blocs ? 1 : 0, i -> { blocs = i == 1; rebuildWidgets(); }).choisi(blocs);
         var cartes = Recu.cartes;
-        List<String> liste = cartes.noms();
+        List<String> liste = cartes.de("cachecache"); // onglet Jeux = cache-cache : ses cartes seulement
         deroulant("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 84, lc, 28, liste,
                 liste.indexOf(cartes.active()), i -> commande("event carte choisir " + liste.get(i)))
                 .actif(!liste.isEmpty() && !e.jeuEnCours());
@@ -787,7 +796,7 @@ public class EvenementScreen extends Screen {
         Kit.ecrire(g, "Titre", 11, false, x + 170, y + HAUT, theme.doux());
         Kit.ecrire(g, "Description", 11, false, x + 265, y + HAUT, theme.doux());
         Kit.section(g, "Jeu préparé", x + 170, y + 78, theme);
-        boolean jeu = !jeuPrevu.isEmpty();
+        boolean jeu = "cachecache".equals(jeuPrevu);
         Kit.ecrire(g, "Temps", 11, false, x + 293, y + 125, theme.doux());
         int c = jeu ? theme.texte() : theme.doux();
         String quand = jour.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))

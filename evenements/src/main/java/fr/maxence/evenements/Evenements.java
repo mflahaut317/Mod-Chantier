@@ -38,7 +38,8 @@ import java.util.Locale;
  * Organisateurs : /event preparer, /event ouvrir [message], /event fermer, /event spawn, /event construire,
  *                 /event planifier <jour> <heure> <titre | description>, /event annuler <n>, /event programme,
  *                 /cachecache lancer [chercheur] [secondes] [minutes] [blocs], /cachecache stop
- *                 Cartes : /event carte, /event carte ajouter <nom>, /event carte choisir <nom>, /event carte supprimer <nom>
+ *                 Cartes : /event carte, /event carte ajouter <nom>, /event carte choisir <nom>, /event carte supprimer <nom>,
+ *                          /event carte jeu <nom> <cachecache|loupgarou>
  * Console : /event organisateur <pseudo>
  */
 @Mod(Evenements.MODID)
@@ -176,7 +177,8 @@ public class Evenements {
         java.util.List<String> enLigne = new java.util.ArrayList<>();
         for (ServerPlayer p : s.getPlayerList().getPlayers()) if (p != j) enLigne.add(p.getScoreboardName());
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j,
-                new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()), Etat.carteActive, preset));
+                new Paquets.Cartes(new java.util.ArrayList<>(Etat.CARTES.keySet()),
+                        Etat.CARTES.keySet().stream().map(Etat::jeuDe).toList(), Etat.carteActive, preset));
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Paquets.Etat(ouvert, Etat.estOrganisateur(j), estAide(j),
                 dedans, dedans && j.isCreative(), CacheCache.enCours(), noms, enLigne, programme, ouvrirEcran));
     }
@@ -396,7 +398,8 @@ public class Evenements {
                         .executes(ctx -> {
                             if (Etat.CARTES.isEmpty()) dire(ctx, "§7Aucune carte. Va sur ta carte et fais /event carte ajouter <nom>.");
                             for (String nom : Etat.CARTES.keySet()) {
-                                dire(ctx, (nom.equals(Etat.carteActive) ? "§a▶ " : "§7• ") + "§e" + nom);
+                                dire(ctx, (nom.equals(Etat.carteActive) ? "§a▶ " : "§7• ") + "§e" + nom
+                                        + (Etat.jeuDe(nom).equals("loupgarou") ? " §8(Loup-Garou)" : " §8(cache-cache)"));
                             }
                             return 1;
                         })
@@ -418,6 +421,28 @@ public class Evenements {
                                     dire(ctx, "§aCarte §e" + nom + " §aenregistrée : les joueurs apparaîtront ici.");
                                     return 1;
                                 })))
+                        .then(Commands.literal("jeu").then(Commands.argument("nom", StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Etat.CARTES.keySet(), b))
+                                .then(Commands.argument("jeu", StringArgumentType.word())
+                                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("cachecache", "loupgarou"), b))
+                                        .executes(ctx -> {
+                                            if (!organisateur(ctx)) return 0;
+                                            String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
+                                            String jeu = StringArgumentType.getString(ctx, "jeu").toLowerCase(Locale.ROOT);
+                                            if (!Etat.CARTES.containsKey(nom)) {
+                                                dire(ctx, "§cCarte inconnue : " + nom + " (/event carte pour la liste).");
+                                                return 0;
+                                            }
+                                            if (!jeu.equals("cachecache") && !jeu.equals("loupgarou")) {
+                                                dire(ctx, "§cJeu inconnu : cachecache ou loupgarou.");
+                                                return 0;
+                                            }
+                                            Etat.CARTES_JEU.put(nom, jeu);
+                                            Etat.sauver(ctx.getSource().getServer());
+                                            for (ServerPlayer p : ctx.getSource().getServer().getPlayerList().getPlayers()) envoyerEtat(p, false);
+                                            dire(ctx, "§aCarte §e" + nom + " §arattachée au §e" + (jeu.equals("loupgarou") ? "Loup-Garou" : "cache-cache") + "§a.");
+                                            return 1;
+                                        }))))
                         .then(Commands.literal("choisir").then(Commands.argument("nom", StringArgumentType.word())
                                 .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Etat.CARTES.keySet(), b))
                                 .executes(ctx -> {
@@ -446,6 +471,7 @@ public class Evenements {
                                     if (!organisateur(ctx)) return 0;
                                     String nom = StringArgumentType.getString(ctx, "nom").toLowerCase(Locale.ROOT);
                                     Etat.CARTES_MONDE.remove(nom);
+                                    Etat.CARTES_JEU.remove(nom);
                                     if (Etat.CARTES.remove(nom) == null) {
                                         dire(ctx, "§cCarte inconnue : " + nom);
                                         return 0;

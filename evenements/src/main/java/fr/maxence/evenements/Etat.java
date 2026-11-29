@@ -40,6 +40,12 @@ final class Etat {
     /** Monde de chaque carte (evenements:arene par défaut) et monde du point d'apparition actuel. */
     static final java.util.Map<String, String> CARTES_MONDE = new java.util.HashMap<>();
     static String spawnMonde = Evenements.MODID + ":arene";
+    /** Jeu de chaque carte : « cachecache » (par défaut) ou « loupgarou ». */
+    static final java.util.Map<String, String> CARTES_JEU = new java.util.HashMap<>();
+
+    static String jeuDe(String carte) {
+        return CARTES_JEU.getOrDefault(carte, "cachecache");
+    }
 
     /**
      * Cartes fournies avec le mod, chacune dans son propre monde (data/evenements/dimension/<monde>.json) :
@@ -110,6 +116,10 @@ final class Etat {
         for (String cle : p.stringPropertyNames()) {
             if (cle.startsWith("carte_monde.")) CARTES_MONDE.put(cle.substring(12), p.getProperty(cle));
         }
+        CARTES_JEU.clear();
+        for (String cle : p.stringPropertyNames()) {
+            if (cle.startsWith("carte_jeu.")) CARTES_JEU.put(cle.substring(10), p.getProperty(cle));
+        }
         spawnMonde = p.getProperty("spawn_monde", Evenements.MODID + ":arene");
         carteActive = p.getProperty("carte_active", "");
         if (!CARTES.containsKey(carteActive)) carteActive = "";
@@ -128,6 +138,7 @@ final class Etat {
         p.setProperty("carte_active", carteActive);
         CARTES.forEach((nom, c) -> p.setProperty("carte." + nom, c[0] + "," + c[1] + "," + c[2] + "," + c[3]));
         CARTES_MONDE.forEach((nom, m) -> p.setProperty("carte_monde." + nom, m));
+        CARTES_JEU.forEach((nom, jeu) -> p.setProperty("carte_jeu." + nom, jeu));
         p.setProperty("spawn_monde", spawnMonde);
         try {
             Files.createDirectories(dossier(serveur));
