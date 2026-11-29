@@ -439,6 +439,14 @@ public class ChantierScreen extends Screen {
         champ(L - G - 110, 44, 110, 17, 12, rechercheSaisie, "Chercher un bloc…", 40, v -> { rechercheSaisie = v; defilement = 0; });
         int lr = largeurBouton("Relire", 12);
         bouton(Bouton.Genre.SECONDAIRE, "Relire", L - G - 5 - lr, 219, lr, 17, () -> envoyer("actualiser", ""));
+        // Liste à gauche de l'écran : taille et nombre de lignes
+        int xt = G + 7 + Kit.largeur("LISTE À L'ÉCRAN", 10, true) + 10;
+        int xl = xt + Kit.largeur("Taille", 11, true) + 4;
+        bouton(Bouton.Genre.PETIT, "−", xl, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() - 10));
+        bouton(Bouton.Genre.PETIT, "+", xl + 11 + 34, 222, 11, 11, () -> ReglagesClient.tailleListe(ReglagesClient.tailleListe() + 10));
+        int xn = xl + 11 + 34 + 11 + 12, xnl = xn + Kit.largeur("Lignes", 11, true) + 4;
+        bouton(Bouton.Genre.PETIT, "−", xnl, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() - 1));
+        bouton(Bouton.Genre.PETIT, "+", xnl + 11 + 24, 222, 11, 11, () -> ReglagesClient.lignesListe(ReglagesClient.lignesListe() + 1));
     }
 
     private List<Ligne> lignes() {
@@ -549,10 +557,18 @@ public class ChantierScreen extends Screen {
         }
         // Bandeau d'aide
         Kit.carte(g, x + G, y + 214, L - 2 * G, 27, false, theme);
+        Kit.ecrire(g, "LISTE À L'ÉCRAN", 10, true, x + G + 7, y + 226, theme.doux());
+        int xt = G + 7 + Kit.largeur("LISTE À L'ÉCRAN", 10, true) + 10;
+        Kit.ecrire(g, "Taille", 11, true, x + xt, y + 226, theme.texte());
+        int xl = xt + Kit.largeur("Taille", 11, true) + 4;
+        Kit.ecrireCentre(g, ReglagesClient.tailleListe() + " %", 12, true, x + xl + 11 + 17, y + 226, theme.texte());
+        int xn = xl + 11 + 34 + 11 + 12, xnl = xn + Kit.largeur("Lignes", 11, true) + 4;
+        Kit.ecrire(g, "Lignes", 11, true, x + xn, y + 226, theme.texte());
+        Kit.ecrireCentre(g, String.valueOf(ReglagesClient.lignesListe()), 12, true, x + xnl + 11 + 12, y + 226, theme.texte());
+        // Ce que veulent dire les colonnes
         String aide = recolte ? "Les matières premières à aller chercher, moins ton stock et ce qui est déjà posé."
                 : "« En stock » = les coffres choisis + l'inventaire des membres. « Posés » = vus sur le terrain.";
-        int lr = largeurBouton("Relire", 12);
-        Kit.ecrire(g, Kit.couper(aide, 11, false, L - 2 * G - 24 - lr), 11, false, x + G + 7, y + 225, TEXTE_INFO);
+        Kit.ecrire(g, Kit.couper(aide, 10, false, L - 2 * G - 12), 10, false, x + G + 6, y + 206, theme.doux());
     }
 
     // ---------- Équipe ----------

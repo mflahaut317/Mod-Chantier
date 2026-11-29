@@ -30,7 +30,6 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 @Mod(value = Chantier.MODID, dist = Dist.CLIENT)
 @EventBusSubscriber(modid = Chantier.MODID, value = Dist.CLIENT)
 public class ChantierClient {
-    private static final int LIGNES_MAX = 6;
     private static final int FOND = 0x90000000;
     private static final int OR = 0xFFFFD24A;
     private static final int BLANC = 0xFFFFFFFF;
@@ -115,7 +114,12 @@ public class ChantierClient {
         }
         EtatPayload etat = EtatRecu.get();
         if (etat == null || mc.player == null) return;
-        panneauListe(g, mc, etat);
+        // Taille réglable (onglet Matériaux) : on dessine à l'échelle voulue
+        float e = ReglagesClient.tailleListe() / 100f;
+        g.pose().pushMatrix();
+        g.pose().scale(e, e);
+        panneauListe(g, mc, etat, e);
+        g.pose().popMatrix();
     }
 
     private static fr.maxence.pixelpotes.ui.Theme theme;
@@ -124,7 +128,7 @@ public class ChantierClient {
      * La liste du chantier à gauche de l'écran, au style du kit Pixel Potes : titre et %, barre,
      * flèche vers le coffre, puis ce qui reste avec les vraies icônes (comme l'onglet Plan).
      */
-    private static void panneauListe(GuiGraphicsExtractor g, Minecraft mc, EtatPayload etat) {
+    private static void panneauListe(GuiGraphicsExtractor g, Minecraft mc, EtatPayload etat, float echelle) {
         if (theme == null) theme = fr.maxence.pixelpotes.ui.Theme.charger(Chantier.MODID, "chantier");
         var t = theme;
         boolean place = Hologramme.place();
@@ -145,13 +149,13 @@ public class ChantierClient {
             restes.add(new ChantierScreen.Reste(p, p.getHoverName().getString(), 0, l.requis()));
         }
         restes.sort((r1, r2) -> Integer.compare(r2.total(), r1.total()));
-        int visibles = Math.min(restes.size(), LIGNES_MAX);
+        int visibles = Math.min(restes.size(), ReglagesClient.lignesListe());
         int caches = restes.size() - visibles;
         String fleche = flecheCoffre(mc, etat);
         final int W = 118, P = 6;
         int h = P + 9 + 4 + 2 + 5 + (fleche != null ? 9 : 0) + 10 + Math.max(1, visibles) * 13 + (caches > 0 ? 10 : 0) + P - 3;
         // Centré verticalement sur le bord gauche, pour ne pas passer sous une minicarte en haut à gauche.
-        int x = 4, y = Math.max(4, (mc.getWindow().getGuiScaledHeight() - h) / 2);
+        int x = 4, y = Math.max(4, (Math.round(mc.getWindow().getGuiScaledHeight() / echelle) - h) / 2);
         fr.maxence.pixelpotes.ui.Kit.plein(g, x, y, W, h, 0xD90A1626);
         fr.maxence.pixelpotes.ui.Kit.contour(g, x, y, W, h, 0x1AFFFFFF);
         String pc = pourcent + " %";

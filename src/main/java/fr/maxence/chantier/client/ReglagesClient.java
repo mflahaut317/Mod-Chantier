@@ -30,6 +30,32 @@ final class ReglagesClient {
 
     static boolean tutoVu() { return Boolean.parseBoolean(valeurs().getProperty("tutoVu", "false")); }
 
+    /** Taille de la liste à gauche de l'écran, en % (50 à 200). */
+    static int tailleListe() { return entier("tailleListe", 100, 50, 200); }
+
+    /** Nombre de lignes de la liste à gauche de l'écran (2 à 15). */
+    static int lignesListe() { return entier("lignesListe", 6, 2, 15); }
+
+    static void tailleListe(int v) { ecrire("tailleListe", Math.max(50, Math.min(200, v))); }
+
+    static void lignesListe(int v) { ecrire("lignesListe", Math.max(2, Math.min(15, v))); }
+
+    private static int entier(String cle, int defaut, int min, int max) {
+        try { return Math.max(min, Math.min(max, Integer.parseInt(valeurs().getProperty(cle, "" + defaut)))); }
+        catch (NumberFormatException e) { return defaut; }
+    }
+
+    private static void ecrire(String cle, int v) {
+        valeurs().setProperty(cle, String.valueOf(v));
+        sauver();
+    }
+
+    private static void sauver() {
+        try (Writer w = Files.newBufferedWriter(fichier(), StandardCharsets.UTF_8)) {
+            valeurs.store(w, "Réglages du mod Chantier");
+        } catch (IOException ignored) { }
+    }
+
     static void marquerTutoVu() {
         valeurs().setProperty("tutoVu", "true");
         try (Writer w = Files.newBufferedWriter(fichier(), StandardCharsets.UTF_8)) {
