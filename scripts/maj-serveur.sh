@@ -122,6 +122,7 @@ for CARTE in hideseek; do
         echo "Installation de la carte « $CARTE »…"
         mkdir -p "$DEST"
         if curl -fsSL "https://raw.githubusercontent.com/$DEPOT/main/cartes/$CARTE.tar.gz?t=$(date +%s)" | tar xz -C "$DEST"; then
+            chmod -R u+rwX "$DEST"   # le serveur doit pouvoir réécrire les fichiers de la carte
             echo "Carte « $CARTE » installée."
         else
             rm -rf "$DEST/region"
