@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * Guide du serveur (maquettes GuBienvenue, GuChantier, GuCamera) : 7 chapitres à gauche, illustration, titre,
+ * Guide du serveur (maquettes GuBienvenue, GuChantier, GuCamera) : 8 chapitres à gauche, illustration, titre,
  * accroche et points avec les touches en badges. S'ouvre tout seul à la première connexion, puis depuis
  * l'écran titre et le bouton « Guide » de l'inventaire.
  */
@@ -40,7 +40,13 @@ public class GuideScreen extends Screen {
                     new Point("ou le bouton Chantier de l'inventaire : plans, matériaux, équipe.", "H"),
                     new Point("La liste « À récolter » à gauche de l'écran compte les matières premières qui manquent."),
                     new Point("placer le plan, le tourner, le poser en visant.", "I", "R", "Entrée"),
-                    new Point("Les schémas partagés du serveur sont dans la galerie, pour toute l'équipe.")),
+                    new Point("Onglet Équipe : invite tes potes, chacun suit l'avancement.")),
+            new Chapitre("Tes plans", 0xFFFF8A3D, "plans", "Importe et partage tes plans",
+                    "Ramène tes propres schémas sur le serveur, ou pioche dans ceux des autres.",
+                    new Point("Glisse un fichier .litematic, .schem ou .nbt dans la fenêtre Chantier (onglet Schémas) pour l'importer."),
+                    new Point("Ou colle le lien d'un Google Sheets avec ta liste de matériaux."),
+                    new Point("« Partager dans la galerie » : tout le serveur peut utiliser ton plan."),
+                    new Point("« Choisir les coffres » : leur contenu compte dans ton stock.")),
             new Chapitre("Événements", 0xFF5BD16B, "evenements", "Des soirées événements",
                     "Cache-cache, et bientôt le loup-garou : on se retrouve tous dans un monde à part, puis retour en survie.",
                     new Point("ou le bouton Événement de l'inventaire : programme et parties.", "F7"),

@@ -35,6 +35,23 @@ def chantier():
     garder(im, 'chantier')
 
 
+def plans():
+    im, d = nouvelle()
+    d = carte_ui(im, (176, 70, 470, 230), fond=(14, 17, 24))
+    for k in range(3):
+        x = 196 + k * 90
+        d.rounded_rectangle([x, 92, x + 74, 160], 8, fill=(36, 40, 50), outline=(255, 138, 61) if k == 0 else None, width=3)
+        for j in range(3):
+            bloc(d, x + 14 + j * 16, 120 - j * 8, (143, 143, 143), 16)
+        d.rounded_rectangle([x, 168, x + 60 - k * 8, 176], 4, fill=(120, 130, 145))
+    # fichier glissé dans la fenêtre
+    d.polygon([(330, 18), (372, 18), (386, 32), (386, 78), (330, 78)], fill=(245, 245, 250))
+    d.polygon([(372, 18), (372, 32), (386, 32)], fill=(200, 205, 215))
+    d.rectangle([338, 50, 378, 60], fill=(255, 138, 61))
+    etiquette(d, 172, 20, 'GALERIE', fond=(255, 138, 61), couleur=(42, 20, 4))
+    garder(im, 'plans')
+
+
 def evenements():
     im, d = nouvelle(nuit=True)
     for k, c in enumerate([(91, 209, 107), (245, 197, 66)]):
@@ -90,6 +107,6 @@ def petits_plus():
     garder(im, 'petits_plus')
 
 
-for f in (bienvenue, chantier, evenements, camera, journal, durabilite, petits_plus):
+for f in (bienvenue, chantier, plans, evenements, camera, journal, durabilite, petits_plus):
     f()
 print('ok')
