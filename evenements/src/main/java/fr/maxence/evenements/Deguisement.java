@@ -25,12 +25,16 @@ final class Deguisement {
 
     /** Boîte de touche d'un bloc pile (1 × 1) : un coup dessus = caché trouvé. */
     static final String TAG_BOITE = "cc_boite";
+    /** Shulker invisible sous un bloc calé : on ne peut plus passer à travers (un vrai bloc est solide). */
+    static final String TAG_MUR = "cc_mur";
     /** Taille du caché déguisé : il tient dans son bloc (hauteur 1, vue à hauteur du bloc). */
     private static final double TAILLE = 0.55;
 
     private static final class Bloc {
         Display.BlockDisplay entite;
         net.minecraft.world.entity.Interaction boite;
+        net.minecraft.world.entity.Entity mur; // shulker invisible, présent seulement quand le bloc est calé sur la grille
+        BlockPos murPos;
         BlockState etat;
         BlockPos fige; // case où le bloc est figé, ou null s'il suit le joueur
         boolean accroupiAvant; // pour repérer le moment où il s'accroupit (interrupteur)
@@ -77,7 +81,8 @@ final class Deguisement {
     /** Le caché à qui appartient cette boîte de touche, ou null. */
     static ServerPlayer proprietaire(MinecraftServer serveur, net.minecraft.world.entity.Entity cible) {
         for (var e : BLOCS.entrySet()) {
-            if (e.getValue().boite == cible) return serveur.getPlayerList().getPlayer(e.getKey());
+            if (e.getValue().boite == cible || (e.getValue().mur != null && e.getValue().mur == cible))
+                return serveur.getPlayerList().getPlayer(e.getKey());
         }
         return null;
     }
@@ -123,6 +128,8 @@ final class Deguisement {
             Bloc b = entree.getValue();
             if (j == null) {
                 if (b.entite != null) b.entite.discard();
+                if (b.boite != null) b.boite.discard();
+                if (b.mur != null) b.mur.discard();
                 it.remove();
                 continue;
             }
@@ -160,8 +167,30 @@ final class Deguisement {
             double y = cale != null ? cale.getY() : j.getY();
             double z = cale != null ? cale.getZ() : j.getZ() - 0.5;
             if (b.entite.getX() != x || b.entite.getY() != y || b.entite.getZ() != z) b.entite.setPos(x, y, z);
+            murSolide(serveur, j, b, cale);
             if (b.boite.getX() != x + 0.5 || b.boite.getY() != y || b.boite.getZ() != z + 0.5) b.boite.setPos(x + 0.5, y, z + 0.5);
         }
+    }
+
+    /** Bloc calé = solide (shulker invisible à sa place) ; bloc qui bouge = plus de mur. */
+    private static void murSolide(MinecraftServer serveur, ServerPlayer j, Bloc b, BlockPos cale) {
+        boolean present = b.mur != null && !b.mur.isRemoved() && b.mur.level() == j.level();
+        if (cale == null) {
+            if (b.mur != null) b.mur.discard();
+            b.mur = null;
+            b.murPos = null;
+            return;
+        }
+        if (present && cale.equals(b.murPos)) return;
+        if (b.mur != null) b.mur.discard();
+        UUID id = UUID.randomUUID();
+        int[] t = net.minecraft.core.UUIDUtil.uuidToIntArray(id);
+        Outils.commande(serveur, String.format(java.util.Locale.ROOT,
+                "execute in %s run summon minecraft:shulker %d %d %d {UUID:[I;%d,%d,%d,%d],Tags:[\"%s\"],NoAI:1b,Silent:1b,Invulnerable:1b,"
+                        + "PersistenceRequired:1b,NoGravity:1b,Peek:0b,active_effects:[{id:\"minecraft:invisibility\",duration:-1,show_particles:0b}]}",
+                j.level().dimension().identifier(), cale.getX(), cale.getY(), cale.getZ(), t[0], t[1], t[2], t[3], TAG_MUR));
+        b.mur = j.level() instanceof ServerLevel niveau ? niveau.getEntity(id) : null;
+        b.murPos = cale;
     }
 
     /** Dernière minute : les blocs déguisés brillent aussi. */
@@ -179,6 +208,7 @@ final class Deguisement {
         if (b == null) return;
         if (b.entite != null) b.entite.discard();
         if (b.boite != null) b.boite.discard();
+        if (b.mur != null) b.mur.discard();
         Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
         Outils.commande(serveur, "attribute " + j.getScoreboardName() + " minecraft:scale base reset");
     }
@@ -195,8 +225,10 @@ final class Deguisement {
         for (Bloc b : BLOCS.values()) {
             if (b.entite != null) b.entite.discard();
             if (b.boite != null) b.boite.discard();
+            if (b.mur != null) b.mur.discard();
         }
         BLOCS.clear();
+        Outils.commande(serveur, "kill @e[type=minecraft:shulker,tag=" + TAG_MUR + "]");
         Outils.commande(serveur, "kill @e[type=minecraft:block_display,tag=" + TAG + "]");
         Outils.commande(serveur, "kill @e[type=minecraft:interaction,tag=" + TAG_BOITE + "]");
     }

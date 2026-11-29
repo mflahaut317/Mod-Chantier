@@ -117,7 +117,8 @@ public class Evenements {
                     && Evenements.estMonde(attaquant.level().dimension())) {
                 CacheCache.touche(attaquant.level().getServer(), attaquant, cible);
                 e.setCanceled(true);
-            } else if (e.getEntity() instanceof ServerPlayer attaquant && e.getTarget() instanceof net.minecraft.world.entity.Interaction
+            } else if (e.getEntity() instanceof ServerPlayer attaquant && (e.getTarget() instanceof net.minecraft.world.entity.Interaction
+                    || e.getTarget().entityTags().contains(Deguisement.TAG_MUR))
                     && Evenements.estMonde(attaquant.level().dimension())) {
                 // Coup sur un bloc déguisé (sa boîte fait la taille du bloc)
                 ServerPlayer cache = Deguisement.proprietaire(attaquant.level().getServer(), e.getTarget());
@@ -142,7 +143,8 @@ public class Evenements {
         });
         // Pas de monstres dans le monde d'événement
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
-            if (Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy) e.setCanceled(true);
+            if (Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy
+                    && !e.getEntity().entityTags().contains(Deguisement.TAG_MUR)) e.setCanceled(true);
         });
         // Ni animaux ni monstres qui apparaissent tout seuls (chevaux de la plaine…) : seuls ceux posés à la main restent
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent e) -> {
