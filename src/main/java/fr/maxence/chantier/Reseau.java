@@ -19,6 +19,7 @@ public final class Reseau {
         registrar.playToClient(GaleriePayload.TYPE, GaleriePayload.CODEC,
                 (payload, contexte) -> GalerieRecue.definir(payload));
         registrar.playToServer(PartagePayload.TYPE, PartagePayload.CODEC, Actions::partager);
+        registrar.playToServer(GaleriePlanPayload.TYPE, GaleriePlanPayload.CODEC, GalerieCommune::recevoirPlan);
         registrar.playToClient(VolumePayload.TYPE, VolumePayload.CODEC,
                 (payload, contexte) -> VolumeRecu.definir(payload));
         registrar.playToClient(HoloPayload.TYPE, HoloPayload.CODEC,

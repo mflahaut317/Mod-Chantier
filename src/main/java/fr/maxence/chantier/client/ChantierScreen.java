@@ -256,9 +256,9 @@ public class ChantierScreen extends Screen {
     }
 
     /** Lignes « reste à poser » : bloc, posés, total (plan placé) ou en stock / requis (liste seule). */
-    private record Reste(ItemStack objet, String nom, int fait, int total) {}
+    record Reste(ItemStack objet, String nom, int fait, int total) {}
 
-    private List<Reste> restes() {
+    static List<Reste> restes() {
         List<Reste> liste = new ArrayList<>();
         if (Hologramme.place()) {
             for (Map.Entry<Block, int[]> e : Hologramme.parBloc().entrySet()) {
@@ -281,7 +281,7 @@ public class ChantierScreen extends Screen {
         return liste;
     }
 
-    private static ItemStack pile(String id) {
+    static ItemStack pile(String id) {
         Identifier i = Identifier.tryParse(id);
         if (i == null || !BuiltInRegistries.ITEM.containsKey(i)) return ItemStack.EMPTY;
         return new ItemStack(BuiltInRegistries.ITEM.getValue(i));
@@ -293,11 +293,11 @@ public class ChantierScreen extends Screen {
         int poses = place ? Hologramme.blocsPoses() : 0, total = place ? Hologramme.blocsTotal() : 0;
         int pourcent = place ? (total == 0 ? 0 : (int) Math.floor(poses * 100.0 / total)) : c.pourcent();
         Kit.section(g, "AVANCEMENT", x + G, y + HAUT, theme);
-        String sous = place ? quantite(poses) + " blocs posés sur " + quantite(total) : "D'après les coffres (aucun plan placé)";
+        String sous = place ? quantite(poses) + " blocs posés sur " + quantite(total) : "Selon tes coffres";
         Kit.ecrire(g, Kit.couper(sous, 11, false, 100), 11, false, x + G, y + 52, theme.doux());
         Kit.ecrireDroite(g, pourcent + " %", 30, true, x + G + 150, y + 45, theme.accent());
         Kit.barre(g, x + G, y + 63, 150, 4, pourcent / 100f, theme);
-        Kit.ecrire(g, place ? "RESTE À POSER" : "IL MANQUE", 11, true, x + G, y + 77, theme.doux());
+        Kit.ecrire(g, place ? "RESTE À POSER" : "IL MANQUE (À TROUVER)", 11, true, x + G, y + 77, theme.doux());
         List<Reste> restes = restes();
         int ry = y + 86;
         if (restes.isEmpty()) {
@@ -307,9 +307,9 @@ public class ChantierScreen extends Screen {
             Reste r = restes.get(i);
             boolean fini = r.fait >= r.total;
             if (!r.objet.isEmpty()) Kit.objet(g, r.objet, x + G, ry + 4, 12);
-            Kit.ecrire(g, Kit.couper(r.nom, 12, true, 92), 12, true, x + G + 17, ry + 4, fini ? theme.doux() : theme.texte());
+            Kit.ecrire(g, Kit.couper(r.nom, 12, true, 100), 12, true, x + G + 17, ry + 4, fini ? theme.doux() : theme.texte());
             if (fini) {
-                int ln = Kit.largeur(Kit.couper(r.nom, 12, true, 92), 12, true);
+                int ln = Kit.largeur(Kit.couper(r.nom, 12, true, 100), 12, true);
                 g.fill(x + G + 17, ry + 6, x + G + 17 + ln, ry + 7, theme.doux());
             }
             int lb = 97;
@@ -319,8 +319,7 @@ public class ChantierScreen extends Screen {
             if (fini) {
                 Kit.symbole(g, "coche", x + G + 150 - 8, ry + 5, 8, VERT);
             } else {
-                String q = quantite(r.total - r.fait) + (place ? " à poser" : " à trouver");
-                Kit.ecrireDroite(g, Kit.couper(q, 12, true, 34), 12, true, x + G + 150, ry + 7, theme.texte());
+                Kit.ecrireDroite(g, quantite(r.total - r.fait), 12, true, x + G + 150, ry + 7, theme.texte());
             }
             for (int d = 0; d < 150; d += 4) g.fill(x + G + d, ry + 19, x + G + Math.min(150, d + 2), ry + 20, 0x1FFFFFFF);
             ry += 20;
@@ -788,35 +787,28 @@ public class ChantierScreen extends Screen {
     private void utiliserGalerie() {
         GaleriePayload.Entree e = entreeChoisie();
         if (e == null) return;
+        // Le serveur charge la liste et envoie l'hologramme au groupe ; il apparaît devant toi et suit ton regard
+        Hologramme.suivreJusqua = System.currentTimeMillis() + 15_000;
         envoyer("galerie_utiliser", e.id());
-        Volume.Grille grille = Volume.decoder(fr.maxence.chantier.VolumeRecu.get(e.id()));
-        if (grille == null || !exact(grille, e)) {
-            dire("Liste chargée. Pour l'hologramme de ce grand schéma, ouvre son fichier dans « Mes schémas ».");
-            return;
-        }
-        String erreur = Hologramme.chargerPlan(Volume.versPlan(grille), e.nom());
-        if (erreur != null) { dire(erreur); return; }
         minecraft.gui.setScreen(null);
-    }
-
-    /** Le volume de la galerie est-il le schéma bloc pour bloc (et pas une version réduite) ? */
-    private static boolean exact(Volume.Grille g, GaleriePayload.Entree e) {
-        if (Math.max(g.sx(), Math.max(g.sy(), g.sz())) <= 16) return true;
-        int blocs = 0;
-        for (byte b : g.cases()) if (b != 0) blocs++;
-        int liste = 0;
-        for (EtatPayload.Ligne l : e.lignes()) liste += l.requis();
-        return liste > 0 && blocs >= liste * 0.6;
     }
 
     private void partager(Path fichier) {
         try {
             GaleriePayload.Entree e = SchemaScreen.preparer(fichier);
             if (e == null) { dire("Ce schéma ne contient aucun bloc."); return; }
-            byte[] volume = Volume.encoder(LecteurLitematic.lirePlan(fichier));
+            LecteurLitematic.Plan planComplet = LecteurLitematic.lirePlan(fichier);
+            byte[] volume = Volume.encoder(planComplet);
+            byte[] complet = Volume.encoderComplet(planComplet);
             Volume.Grille gr = Volume.decoder(volume);
             minecraft.gui.setScreen(new FicheScreen(this, "Partager dans la galerie", e.nom(), "", "Partager",
                     (nom, description) -> {
+                        // Le plan complet d'abord (pour l'hologramme de ceux qui l'utiliseront), puis la fiche
+                        int morceau = 30_000, n = (complet.length + morceau - 1) / morceau;
+                        for (int i = 0; i < n; i++) {
+                            ClientPacketDistributor.sendToServer(new fr.maxence.chantier.GaleriePlanPayload(i, n,
+                                    java.util.Arrays.copyOfRange(complet, i * morceau, Math.min(complet.length, (i + 1) * morceau))));
+                        }
                         ClientPacketDistributor.sendToServer(new fr.maxence.chantier.PartagePayload(new GaleriePayload.Entree(
                                 "", nom, "", description, e.largeur(), e.hauteur(), e.apercu(), e.lignes()), volume));
                         dire("Envoi de « " + nom + " » dans la galerie commune…");

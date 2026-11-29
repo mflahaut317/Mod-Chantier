@@ -72,6 +72,25 @@ public final class HoloServeur {
         joueur.sendSystemMessage(Component.literal("§aHologramme partagé avec le groupe."));
     }
 
+    /** Le hologramme du chantier devient ce plan (schéma de la galerie), devant le joueur, pour tout le groupe. */
+    static void definir(ServerPlayer joueur, Projet projet, String nom, byte[] plan) {
+        try {
+            Files.createDirectories(fichier(projet).getParent());
+            Files.write(fichier(projet), plan);
+        } catch (IOException e) {
+            joueur.sendSystemMessage(Component.literal("§cImpossible d'enregistrer le hologramme sur le serveur."));
+            return;
+        }
+        Projet.Sauvegarde d = projet.donnees();
+        d.holoNom = nom == null || nom.isBlank() ? "Schéma" : nom;
+        d.holoVersion++;
+        d.holoX = joueur.getBlockX(); d.holoY = joueur.getBlockY(); d.holoZ = joueur.getBlockZ();
+        d.holoRotation = 0;
+        d.holoDimension = joueur.level().dimension().identifier().toString();
+        Chantiers.sauver();
+        for (ServerPlayer m : projet.membresEnLigne(joueur.level().getServer())) envoyerA(m, projet);
+    }
+
     /** Déconnexion : un envoi interrompu ne reste pas en mémoire. */
     public static void oublier(UUID joueur) {
         RECEPTION.remove(joueur);

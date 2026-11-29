@@ -130,6 +130,14 @@ public final class Actions {
                 var projetGalerie = GalerieCommune.liste(valeur);
                 if (projetGalerie == null) { repondre(joueur, "Ce projet n'est plus dans la galerie.", false); return; }
                 appliquerListe(joueur, projet, projetGalerie.getKey(), projetGalerie.getValue());
+                // Et son hologramme pour tout le groupe, devant le joueur (il le place en visant)
+                byte[] plan = GalerieCommune.planPourHologramme(valeur);
+                if (plan != null) {
+                    HoloServeur.definir(joueur, projet, projetGalerie.getKey(), plan);
+                } else {
+                    joueur.sendSystemMessage(Component.literal("§eListe chargée. Ce schéma a été partagé avant la mise à jour : "
+                            + "pour son hologramme, repartage-le depuis « Mes schémas »."));
+                }
             }
             case "lier_party" -> {
                 if (!Parties.present()) { repondre(joueur, "Open Parties and Claims n'est pas installé.", false); return; }
@@ -222,7 +230,7 @@ public final class Actions {
     /** Un joueur partage un schéma dans la galerie commune. */
     static void partager(PartagePayload paquet, IPayloadContext contexte) {
         if (!(contexte.player() instanceof ServerPlayer joueur)) return;
-        String message = GalerieCommune.partager(joueur, paquet.entree(), paquet.volume());
+        String message = GalerieCommune.partager(joueur, paquet.entree(), paquet.volume(), GalerieCommune.planRecu(joueur));
         joueur.sendSystemMessage(Component.literal(message));
         GalerieCommune.envoyerA(joueur);
     }

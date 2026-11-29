@@ -48,7 +48,49 @@ public final class GalerieCommune {
     private static final List<Projet> PROJETS = new ArrayList<>();
 
     /** Ajoute (ou remplace, même nom + même auteur) un projet partagé. @return message pour le joueur */
-    static String partager(ServerPlayer joueur, GaleriePayload.Entree e, byte[] volume) {
+    // ---------- Plans complets (pour l'hologramme), dans config/chantier-galerie/<id>.bin ----------
+
+    private static final java.util.Map<java.util.UUID, java.io.ByteArrayOutputStream> RECEPTION = new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, byte[]> PLANS_RECUS = new java.util.HashMap<>();
+
+    private static Path fichierPlan(String id) {
+        return FMLPaths.CONFIGDIR.get().resolve("chantier-galerie").resolve(id + ".bin");
+    }
+
+    static void recevoirPlan(GaleriePlanPayload paquet, net.neoforged.neoforge.network.handling.IPayloadContext contexte) {
+        if (!(contexte.player() instanceof ServerPlayer joueur)) return;
+        java.util.UUID id = joueur.getUUID();
+        java.io.ByteArrayOutputStream tampon = paquet.morceau() == 0 ? new java.io.ByteArrayOutputStream() : RECEPTION.get(id);
+        if (tampon == null) return;
+        RECEPTION.put(id, tampon);
+        tampon.writeBytes(paquet.donnees());
+        if (tampon.size() > 6_000_000) { RECEPTION.remove(id); return; }
+        if (paquet.morceau() < paquet.total() - 1) return;
+        RECEPTION.remove(id);
+        PLANS_RECUS.put(id, tampon.toByteArray());
+    }
+
+    /** Le plan complet que ce joueur vient d'envoyer (une seule fois), ou null. */
+    static byte[] planRecu(ServerPlayer joueur) {
+        return PLANS_RECUS.remove(joueur.getUUID());
+    }
+
+    /**
+     * Blocs compressés pour l'hologramme : le plan complet s'il a été envoyé au partage,
+     * sinon l'aperçu 3D s'il est assez petit pour être bloc pour bloc (16 de côté), sinon null.
+     */
+    static byte[] planPourHologramme(String id) {
+        try {
+            if (java.nio.file.Files.exists(fichierPlan(id))) return java.nio.file.Files.readAllBytes(fichierPlan(id));
+        } catch (java.io.IOException ignored) { }
+        byte[] v = volume(id);
+        int[] dims = {0};
+        if (v.length > 0 && HoloServeur.Grille.parcourir(v, (x, y, z, sx, sz, b) -> dims[0] = Math.max(dims[0], Math.max(Math.max(x, y), z) + 1))
+                && dims[0] > 0 && dims[0] <= 16) return v;
+        return null;
+    }
+
+    static String partager(ServerPlayer joueur, GaleriePayload.Entree e, byte[] volume, byte[] plan) {
         if (e.largeur() > 0 && Images.decompresser(e.apercu(), e.largeur() * e.hauteur() * 3) == null) {
             return "Aperçu invalide.";
         }
@@ -67,10 +109,20 @@ public final class GalerieCommune {
             if (id != null && l.requis() > 0 && BuiltInRegistries.ITEM.containsKey(id)) p.lignes.merge(id.toString(), l.requis(), Integer::sum);
         }
         if (p.lignes.isEmpty()) return "Ce schéma ne contient aucun objet reconnu.";
-        PROJETS.removeIf(x -> x.nom.equalsIgnoreCase(p.nom) && x.auteur.equals(p.auteur));
+        PROJETS.removeIf(x -> {
+            boolean meme = x.nom.equalsIgnoreCase(p.nom) && x.auteur.equals(p.auteur);
+            if (meme) try { java.nio.file.Files.deleteIfExists(fichierPlan(x.id)); } catch (java.io.IOException ignored) { }
+            return meme;
+        });
         if (PROJETS.size() >= MAX_ENTREES) return "La galerie est pleine (" + MAX_ENTREES + " projets).";
         PROJETS.add(0, p);
         sauver();
+        if (plan != null && plan.length > 0) {
+            try {
+                java.nio.file.Files.createDirectories(fichierPlan(p.id).getParent());
+                java.nio.file.Files.write(fichierPlan(p.id), plan);
+            } catch (java.io.IOException ignored) { }
+        }
         return "« " + p.nom + " » partagé dans la galerie commune.";
     }
 
@@ -118,6 +170,7 @@ public final class GalerieCommune {
 
     static boolean supprimer(String id) {
         boolean retire = PROJETS.removeIf(p -> p.id.equals(id));
+        try { java.nio.file.Files.deleteIfExists(fichierPlan(id)); } catch (java.io.IOException ignored) { }
         if (retire) sauver();
         return retire;
     }

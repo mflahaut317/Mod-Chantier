@@ -205,6 +205,12 @@ final class Hologramme {
             visible = true;
             versionPartage = v;
             partage = true;
+            // Schéma de la galerie qu'on vient de choisir : il suit le viseur pour qu'on le place
+            if (System.currentTimeMillis() < suivreJusqua) {
+                suivreJusqua = 0;
+                suivre = true;
+                avantSuivi = null;
+            }
             try { Files.deleteIfExists(fichierReglages()); } catch (IOException ignored) { }
         }
         if (partage && !suivre) {
@@ -439,6 +445,9 @@ final class Hologramme {
         }
         return parBloc;
     }
+
+    /** Le prochain hologramme reçu du groupe (avant cette heure) suivra le viseur. */
+    static long suivreJusqua;
 
     /** Hologramme depuis un plan déjà lu (schéma de la galerie) : il suit le viseur pour être placé. */
     static String chargerPlan(LecteurLitematic.Plan p, String nomPlan) {

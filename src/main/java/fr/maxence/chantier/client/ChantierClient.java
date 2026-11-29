@@ -90,7 +90,6 @@ public class ChantierClient {
                 .build());
     }
 
-    private record Affichage(ItemStack stack, int pourcent, boolean fini) {}
 
     static void dessiner(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -116,64 +115,69 @@ public class ChantierClient {
         }
         EtatPayload etat = EtatRecu.get();
         if (etat == null || mc.player == null) return;
-        Font font = mc.font;
+        panneauListe(g, mc, etat);
+    }
 
-        long total = 0, fait = 0;
-        List<Affichage> lignes = new ArrayList<>();
-        for (EtatPayload.Ligne l : etat.lignes()) {
-            total += l.requis();
-            fait += Math.min(l.requis(), l.possede());
-            Identifier id = Identifier.tryParse(l.item());
-            if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;
-            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(id));
-            boolean fini = l.possede() >= l.requis();
-            int pct = l.requis() == 0 ? 100 : (int) Math.min(100, (long) l.possede() * 100 / l.requis());
-            lignes.add(new Affichage(stack, pct, fini));
+    private static fr.maxence.pixelpotes.ui.Theme theme;
+
+    /**
+     * La liste du chantier à gauche de l'écran, au style du kit Pixel Potes : titre et %, barre,
+     * flèche vers le coffre, puis ce qui reste avec les vraies icônes (comme l'onglet Plan).
+     */
+    private static void panneauListe(GuiGraphicsExtractor g, Minecraft mc, EtatPayload etat) {
+        if (theme == null) theme = fr.maxence.pixelpotes.ui.Theme.charger(Chantier.MODID, "chantier");
+        var t = theme;
+        boolean place = Hologramme.place();
+        int pourcent;
+        if (place) {
+            int total = Hologramme.blocsTotal();
+            pourcent = total == 0 ? 0 : (int) ((long) Hologramme.blocsPoses() * 100 / total);
+        } else {
+            long total = 0, fait = 0;
+            for (EtatPayload.Ligne l : etat.lignes()) { total += l.requis(); fait += Math.min(l.requis(), l.possede()); }
+            pourcent = total == 0 ? 0 : (int) (fait * 100 / total);
         }
-        // Ce qui manque d'abord, ce qui est fini en bas.
-        lignes.sort(Comparator.comparing(Affichage::fini));
-        int pourcent = total == 0 ? 0 : (int) (fait * 100 / total);
-
-        String entete = etat.titre() + " — " + pourcent + " %";
-        int visibles = Math.min(lignes.size(), LIGNES_MAX);
-        int caches = lignes.size() - visibles;
-
-        // Ligne compacte : icône + mini-barre + %, le nom complet est dans « Voir la liste complète ».
-        final int barreLigne = 48;
-        int largeur = Math.max(font.width(entete), 19 + barreLigne + 4 + font.width("100 %"));
+        List<ChantierScreen.Reste> restes = ChantierScreen.restes();
+        int visibles = Math.min(restes.size(), LIGNES_MAX);
+        int caches = restes.size() - visibles;
         String fleche = flecheCoffre(mc, etat);
-        if (fleche != null) largeur = Math.max(largeur, font.width(fleche));
-        int hauteur = 12 + 5 + visibles * 17 + (caches > 0 ? 10 : 0) + (fleche != null ? 11 : 0);
-
+        final int W = 118, P = 6;
+        int h = P + 9 + 4 + 2 + 5 + (fleche != null ? 9 : 0) + visibles * 15 + (caches > 0 ? 10 : 0) + P - 3;
         // Centré verticalement sur le bord gauche, pour ne pas passer sous une minicarte en haut à gauche.
-        int x = 4;
-        int y = Math.max(4, (mc.getWindow().getGuiScaledHeight() - hauteur) / 2);
-        g.fill(x - 3, y - 3, x + largeur + 3, y + hauteur + 2, FOND);
-        g.text(font, entete, x, y, OR);
-
-        // Barre d'avancement
-        int barreY = y + 11;
-        g.fill(x, barreY, x + largeur, barreY + 3, 0xFF333333);
-        g.fill(x, barreY, x + largeur * pourcent / 100, barreY + 3, pourcent >= 100 ? VERT : OR);
-
-        int ly = barreY + 6;
+        int x = 4, y = Math.max(4, (mc.getWindow().getGuiScaledHeight() - h) / 2);
+        fr.maxence.pixelpotes.ui.Kit.plein(g, x, y, W, h, 0xD90A1626);
+        fr.maxence.pixelpotes.ui.Kit.contour(g, x, y, W, h, 0x1AFFFFFF);
+        String pc = pourcent + " %";
+        int lp = fr.maxence.pixelpotes.ui.Kit.largeur(pc, 13, true);
+        fr.maxence.pixelpotes.ui.Kit.ecrire(g, fr.maxence.pixelpotes.ui.Kit.couper(etat.titre(), 12, true, W - 2 * P - lp - 4),
+                12, true, x + P, y + P + 1, t.texte());
+        fr.maxence.pixelpotes.ui.Kit.ecrireDroite(g, pc, 13, true, x + W - P, y + P + 1, pourcent >= 100 ? 0xFF5BD16B : t.accent());
+        int ly = y + P + 11;
+        fr.maxence.pixelpotes.ui.Kit.barre(g, x + P, ly, W - 2 * P, 2, pourcent / 100f, t);
+        ly += 7;
         if (fleche != null) {
-            g.text(font, fleche, x, ly, GRIS);
-            ly += 11;
+            fr.maxence.pixelpotes.ui.Kit.ecrire(g, fleche, 10, true, x + P, ly, t.doux());
+            ly += 9;
         }
         for (int i = 0; i < visibles; i++) {
-            Affichage a = lignes.get(i);
-            int couleur = a.fini() ? VERT : OR;
-            g.item(a.stack(), x, ly);
-            int bx = x + 19, by = ly + 6;
-            g.fill(bx, by, bx + barreLigne, by + 4, 0xFF333333);
-            g.fill(bx, by, bx + barreLigne * a.pourcent() / 100, by + 4, couleur);
-            g.text(font, a.fini() ? "✔" : a.pourcent() + " %", bx + barreLigne + 4, ly + 4, a.fini() ? VERT : BLANC);
-            ly += 17;
+            ChantierScreen.Reste r = restes.get(i);
+            boolean fini = r.fait() >= r.total();
+            if (!r.objet().isEmpty()) fr.maxence.pixelpotes.ui.Kit.objet(g, r.objet(), x + P, ly, 11);
+            int nx = x + P + 15, lb = W - P - 15 - P - 30;
+            fr.maxence.pixelpotes.ui.Kit.ecrire(g, fr.maxence.pixelpotes.ui.Kit.couper(r.nom(), 11, true, lb + 26), 11, true,
+                    nx, ly + 1, fini ? t.doux() : t.texte());
+            fr.maxence.pixelpotes.ui.Kit.plein(g, nx, ly + 8, lb, 2, 0x1AFFFFFF);
+            int rempli = Math.round(lb * (r.total() == 0 ? 1f : Math.min(1f, r.fait() / (float) r.total())));
+            if (rempli >= 2) fr.maxence.pixelpotes.ui.Kit.plein(g, nx, ly + 8, rempli, 2, fini ? 0xFF5BD16B : t.accent());
+            if (fini) {
+                fr.maxence.pixelpotes.ui.Kit.symbole(g, "coche", x + W - P - 7, ly + 5, 7, 0xFF5BD16B);
+            } else {
+                fr.maxence.pixelpotes.ui.Kit.ecrireDroite(g, ChantierScreen.quantite(r.total() - r.fait()), 11, true,
+                        x + W - P, ly + 6, t.texte());
+            }
+            ly += 15;
         }
-        if (caches > 0) {
-            g.text(font, "+ " + caches + " autres", x, ly, GRIS);
-        }
+        if (caches > 0) fr.maxence.pixelpotes.ui.Kit.ecrire(g, "+ " + caches + " autres", 10, false, x + P, ly + 1, t.doux());
     }
 
     private static final String[] FLECHES = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
