@@ -272,6 +272,7 @@ public class Evenements {
      */
     static void cartesEquitables(ServerPlayer j, boolean evenement) {
         String nom = j.getScoreboardName();
+        Clans.masquer(j, evenement); // plus de position partagée avec le clan pendant l'événement
         if (evenement) {
             j.sendSystemMessage(Component.literal(XAERO_EQUITABLE));
             j.sendSystemMessage(Component.literal(XAERO_SANS_MINIMAP));

@@ -27,7 +27,8 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    // Open Parties and Claims (lien facultatif : partage de position des clans coupé pendant l'événement)
+    maven { url = "https://api.modrinth.com/maven" }
 }
 
 base {
@@ -111,6 +112,7 @@ configurations {
 }
 
 dependencies {
+    compileOnly "maven.modrinth:open-parties-and-claims:neoforge-26.3-0.33.0"
     // Kit d'interface Pixel Potes (côté joueur), compilé juste avant par la CI
     compileOnly fileTree(dir: '../pixelpotes/build/libs', include: 'pixelpotes-*.jar', exclude: '*-sources.jar')
     // Example optional mod dependency with JEI
