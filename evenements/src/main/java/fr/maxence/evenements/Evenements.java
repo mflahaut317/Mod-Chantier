@@ -145,7 +145,9 @@ public class Evenements {
         });
         // Pas de monstres dans le monde d'événement
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
-            if (Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy
+            // Côté serveur seulement : chez le joueur, les tags ne sont pas connus et le mur (shulker) était refusé,
+            // d'où le chercheur qui « traversait » chez lui puis se faisait renvoyer en arrière par le serveur.
+            if (!e.getLevel().isClientSide() && Evenements.estMonde(e.getLevel().dimension()) && e.getEntity() instanceof Enemy
                     && !e.getEntity().entityTags().contains(Deguisement.TAG_MUR)) e.setCanceled(true);
         });
         // Ni animaux ni monstres qui apparaissent tout seuls (chevaux de la plaine…) : seuls ceux posés à la main restent
