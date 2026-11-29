@@ -126,6 +126,7 @@ final class LoupGarou {
             float yaw = (float) Math.toDegrees(Math.atan2(Math.cos(a), -Math.sin(a)));
             Outils.commande(serveur, String.format(java.util.Locale.ROOT, "execute in %s run tp %s %.3f %.3f %.3f %.1f 0",
                     Etat.spawnMonde, j.getScoreboardName(), x, Etat.spawnY, z, yaw));
+            Evenements.cartesEquitables(j, true);
         }
     }
 

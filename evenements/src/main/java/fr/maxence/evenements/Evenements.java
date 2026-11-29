@@ -211,6 +211,8 @@ public class Evenements {
     static void versApparition(MinecraftServer serveur, ServerPlayer joueur) {
         Outils.commande(serveur, String.format(Locale.ROOT, "execute in %s run tp %s %.3f %.3f %.3f %.1f 0",
                 Etat.spawnMonde, joueur.getScoreboardName(), Etat.spawnX, Etat.spawnY, Etat.spawnZ, Etat.spawnYaw));
+        // Changement de monde (carte dans un autre monde) : Xaero repart de zéro, on lui redit de couper la minimap
+        cartesEquitables(joueur, true);
     }
 
     private static void rejoindre(MinecraftServer serveur, ServerPlayer joueur) {
