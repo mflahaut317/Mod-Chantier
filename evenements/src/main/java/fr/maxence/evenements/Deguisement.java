@@ -159,10 +159,18 @@ final class Deguisement {
                 j.teleportTo(b.fige.getX() + 0.5, b.fige.getY(), b.fige.getZ() + 0.5);
             }
             // Immobile depuis 1 s : le bloc se cale sur la case du joueur (plus de bloc à cheval sur ses voisins)
+            // Une fois calé, le bloc reste calé tant que le joueur ne quitte pas sa case (les petits à-coups,
+            // un chercheur qui le bouscule ou le shulker qui le pousse ne le décalent plus).
             boolean bouge = Math.abs(j.getX() - b.avantX) + Math.abs(j.getY() - b.avantY) + Math.abs(j.getZ() - b.avantZ) > 0.01;
             b.avantX = j.getX(); b.avantY = j.getY(); b.avantZ = j.getZ();
-            b.immobile = bouge ? 0 : Math.min(b.immobile + 1, 1000);
-            BlockPos cale = b.fige != null ? b.fige : b.immobile >= 20 && j.onGround() ? j.blockPosition() : null;
+            if (b.murPos != null && b.fige == null) {
+                if (!j.blockPosition().equals(b.murPos) && !j.blockPosition().equals(b.murPos.above())) b.immobile = 0;
+            } else {
+                b.immobile = bouge ? 0 : Math.min(b.immobile + 1, 1000);
+            }
+            BlockPos cale = b.fige != null ? b.fige
+                    : b.murPos != null && b.immobile > 0 ? b.murPos
+                    : b.immobile >= 20 && j.onGround() ? j.blockPosition() : null;
             double x = cale != null ? cale.getX() : j.getX() - 0.5;
             double y = cale != null ? cale.getY() : j.getY();
             double z = cale != null ? cale.getZ() : j.getZ() - 0.5;
