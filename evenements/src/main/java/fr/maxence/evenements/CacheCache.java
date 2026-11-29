@@ -42,7 +42,7 @@ final class CacheCache {
     private static boolean brillent;
     /** Cachés qui brillent en ce moment (chercheur proche ou fin de partie). */
     private static final Set<UUID> BRILLANTS = new LinkedHashSet<>();
-    private static final int DISTANCE_BRILLE = 5, FIN_BRILLANTE = 10;
+    private static final int DISTANCE_BRILLE = 5, FIN_BRILLANTE = 10, MINUTE_PROXIMITE = 60;
     private static boolean blocs; // mode « blocs » : les cachés se déguisent en blocs (Prop Hunt)
 
     static boolean enCours() {
@@ -208,6 +208,9 @@ final class CacheCache {
         Outils.commande(serveur, "bossbar set " + BARRE + " name " + Outils.texte(titre));
         Outils.commande(serveur, "bossbar set " + BARRE + " value " + s);
         Outils.commande(serveur, "bossbar set " + BARRE + " players @a[tag=" + Evenements.TAG + "]");
+        if (phase == Phase.CHERCHE && s == MINUTE_PROXIMITE && dureeCherche > MINUTE_PROXIMITE * 20) {
+            Outils.titre(Etat.participants(serveur), "§eDernière minute !", "§7Les cachés brillent quand un chercheur approche");
+        }
         // 10 dernières secondes : annonce (les cachés brillent en continu, voir brillance())
         if (phase == Phase.CHERCHE && !brillent && s <= FIN_BRILLANTE) {
             brillent = true;
@@ -216,8 +219,8 @@ final class CacheCache {
     }
 
     /**
-     * Brillance des cachés (vue par tout le monde) : un caché brille quand un chercheur passe à moins de
-     * DISTANCE_BRILLE blocs, et tous brillent en continu pendant les FIN_BRILLANTE dernières secondes.
+     * Brillance des cachés (vue par tout le monde) : pendant la dernière minute, un caché brille quand un chercheur
+     * passe à moins de DISTANCE_BRILLE blocs ; tous brillent en continu pendant les FIN_BRILLANTE dernières secondes.
      */
     private static void brillance(MinecraftServer serveur) {
         boolean fin = ticksRestants <= FIN_BRILLANTE * 20;
@@ -225,7 +228,7 @@ final class CacheCache {
             ServerPlayer c = serveur.getPlayerList().getPlayer(id);
             if (c == null) continue;
             boolean proche = fin;
-            if (!proche) {
+            if (!proche && ticksRestants <= MINUTE_PROXIMITE * 20) { // brillance de proximité : seulement la dernière minute
                 for (UUID ch : CHERCHEURS) {
                     ServerPlayer p = serveur.getPlayerList().getPlayer(ch);
                     if (p != null && p.level() == c.level() && p.distanceToSqr(c) <= DISTANCE_BRILLE * DISTANCE_BRILLE) { proche = true; break; }
