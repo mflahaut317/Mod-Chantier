@@ -72,6 +72,30 @@ final class Etat {
             change = true;
             Evenements.LOGGER.info("Carte « {} » ajoutée (monde {})", c[0], c[1]);
         }
+        // Cartes installées par installer-carte.sh : dimensions/evenements/<monde>/carte.properties (nom, jeu, depart)
+        java.nio.file.Path mondes = serveur.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .resolve("dimensions").resolve(Evenements.MODID);
+        if (Files.isDirectory(mondes)) {
+            try (var dossiers = Files.list(mondes)) {
+                for (java.nio.file.Path d : (Iterable<java.nio.file.Path>) dossiers::iterator) {
+                    java.nio.file.Path f = d.resolve("carte.properties");
+                    if (!Files.isRegularFile(f) || !Files.isDirectory(d.resolve("region"))) continue;
+                    Properties c = new Properties();
+                    try (var in = Files.newBufferedReader(f)) { c.load(in); }
+                    String nom = c.getProperty("nom", "").trim().toLowerCase(Locale.ROOT);
+                    if (nom.isEmpty() || CARTES.containsKey(nom)) continue;
+                    String[] v = c.getProperty("depart", "0.5,64,0.5,0").split(",");
+                    CARTES.put(nom, new double[]{Double.parseDouble(v[0]), Double.parseDouble(v[1]),
+                            Double.parseDouble(v[2]), Double.parseDouble(v[3])});
+                    CARTES_MONDE.put(nom, Evenements.MODID + ":" + d.getFileName());
+                    CARTES_JEU.put(nom, c.getProperty("jeu", "cachecache").trim());
+                    change = true;
+                    Evenements.LOGGER.info("Carte « {} » ajoutée (monde {})", nom, d.getFileName());
+                }
+            } catch (IOException | RuntimeException e) {
+                Evenements.LOGGER.warn("Cartes installées illisibles", e);
+            }
+        }
         if (change) sauver(serveur);
     }
     static final Set<String> ORGANISATEURS = new LinkedHashSet<>();

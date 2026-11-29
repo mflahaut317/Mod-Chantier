@@ -32,6 +32,13 @@ if curl -fsSL "$SAUVEGARDE_URL" -o "$NOUVELLE" && [ -s "$NOUVELLE" ] && ! cmp -s
     cp "$NOUVELLE" ~/sauvegarde-monde.sh && chmod +x ~/sauvegarde-monde.sh && echo "Script de sauvegarde mis à jour."
 fi
 rm -f "$NOUVELLE"
+# … et celui qui installe une carte téléchargée (~/installer-carte.sh)
+NOUVELLE=$(mktemp)
+if curl -fsSL "https://raw.githubusercontent.com/mflahaut317/Mod-Chantier/main/scripts/installer-carte.sh?t=$(date +%s)" -o "$NOUVELLE" \
+        && [ -s "$NOUVELLE" ] && ! cmp -s "$NOUVELLE" ~/installer-carte.sh 2>/dev/null; then
+    cp "$NOUVELLE" ~/installer-carte.sh && chmod +x ~/installer-carte.sh
+fi
+rm -f "$NOUVELLE"
 
 # 0. Mot de passe sudo demandé tout de suite (sinon le serveur pourrait rester arrêté si sudo expire)
 sudo -v || { echo "Mot de passe sudo refusé : rien n'a été fait."; exit 1; }
