@@ -247,6 +247,8 @@ final class Deguisement {
     /** Bloc calé = solide (shulker invisible à sa place) ; bloc qui bouge = plus de mur. */
     private static void murSolide(MinecraftServer serveur, ServerPlayer j, Bloc b, BlockPos cale) {
         boolean present = b.mur != null && !b.mur.isRemoved() && b.mur.level() == j.level();
+        // Plante, fleur, torche… : le vrai bloc se traverse, le faux aussi (pas de mur)
+        if (cale != null && !b.etat.isCollisionShapeFullBlock(j.level(), cale)) cale = null;
         if (cale == null) {
             if (b.mur != null) b.mur.discard();
             b.mur = null;
