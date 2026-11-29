@@ -82,6 +82,9 @@ public class Evenements {
             Etat.cartesIntegrees(e.getServer());
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> CacheCache.arreter(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) -> {
+            if (e.getEntity() instanceof ServerPlayer j) Teleporteurs.tick(j);
+        });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             CacheCache.tick(e.getServer());
             if (e.getServer().getTickCount() % 400 == 0) Programme.verifierHoraires(e.getServer());

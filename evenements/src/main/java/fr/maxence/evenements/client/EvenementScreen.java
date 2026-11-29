@@ -106,6 +106,68 @@ public class EvenementScreen extends Screen {
         return bouton(Bouton.Genre.CARTE, valeur, x, y, l, h, b -> action.run()).etiquette(etiquette);
     }
 
+    // ---------- Listes déroulantes ----------
+
+    /** Liste ouverte sous une carte : options, choix actuel, et ce qu'on fait du choix. */
+    private record Menu(int x, int y, int l, List<String> options, int choisi, java.util.function.IntConsumer choix) {}
+
+    private static final int LIGNE_MENU = 14, MENU_MAX = 8;
+    private Menu menu;
+    private int menuDefil;
+    /** Cartes qui ouvrent une liste : un petit chevron est dessiné à droite. */
+    private final List<int[]> chevrons = new ArrayList<>();
+
+    /** Carte de réglage qui ouvre une liste déroulante au clic. */
+    private Bouton deroulant(String etiquette, String valeur, int x, int y, int l, int h, List<String> options, int choisi,
+                             java.util.function.IntConsumer choix) {
+        chevrons.add(new int[]{x0 + x + l - 13, y0 + y + h / 2 - 1});
+        return carte(etiquette, valeur, x, y, l, h, () -> {
+            int haut = Math.min(options.size(), MENU_MAX) * LIGNE_MENU + 4;
+            int ym = y0 + y + h + 2;
+            if (ym + haut > height - 4) ym = y0 + y - 2 - haut; // pas de place dessous : la liste s'ouvre vers le haut
+            menu = new Menu(x0 + x, ym, l, options, choisi, choix);
+            menuDefil = Math.max(0, Math.min(choisi - MENU_MAX / 2, options.size() - MENU_MAX));
+        });
+    }
+
+    private int menuHauteur() { return Math.min(menu.options().size(), MENU_MAX) * LIGNE_MENU + 4; }
+
+    private int ligneSous(double mx, double my) {
+        if (menu == null || mx < menu.x() || mx >= menu.x() + menu.l() || my < menu.y() + 2 || my >= menu.y() + menuHauteur() - 2) return -1;
+        int i = menuDefil + (int) ((my - menu.y() - 2) / LIGNE_MENU);
+        return i < menu.options().size() ? i : -1;
+    }
+
+    private void dessinerMenu(GuiGraphicsExtractor g, int mx, int my) {
+        int h = menuHauteur();
+        Kit.halo(g, menu.x(), menu.y(), menu.l(), h, 0x66000000);
+        Kit.plein(g, menu.x(), menu.y(), menu.l(), h, 0xF5161922);
+        Kit.contour(g, menu.x(), menu.y(), menu.l(), h, 0x26FFFFFF);
+        int survol = ligneSous(mx, my);
+        int fin = Math.min(menu.options().size(), menuDefil + MENU_MAX);
+        for (int i = menuDefil; i < fin; i++) {
+            int ly = menu.y() + 2 + (i - menuDefil) * LIGNE_MENU;
+            if (i == survol) Kit.plein(g, menu.x() + 2, ly, menu.l() - 4, LIGNE_MENU, 0x1AFFFFFF);
+            boolean c = i == menu.choisi();
+            Kit.ecrireMilieu(g, Kit.couper(menu.options().get(i), 12, c, menu.l() - 22), 12, c, menu.x() + 7, ly, LIGNE_MENU,
+                    c ? theme.accent() : theme.texte());
+            if (c) Kit.symbole(g, "coche", menu.x() + menu.l() - 13, ly + 3, 8, theme.accent());
+        }
+        if (menu.options().size() > MENU_MAX) {
+            int hb = Math.max(8, (h - 4) * MENU_MAX / menu.options().size());
+            int yb = menu.y() + 2 + (h - 4 - hb) * menuDefil / (menu.options().size() - MENU_MAX);
+            Kit.plein(g, menu.x() + menu.l() - 3, yb, 2, hb, 0x40FFFFFF);
+        }
+    }
+
+    /** Petit chevron « vers le bas » dessiné au trait. */
+    private static void chevron(GuiGraphicsExtractor g, int x, int y, int c) {
+        for (int i = 0; i < 3; i++) {
+            g.fill(x + i, y + i, x + i + 1, y + i + 1, c);
+            g.fill(x + 4 - i, y + i, x + 5 - i, y + i + 1, c);
+        }
+    }
+
     private Bouton petit(String signe, int x, int y, Runnable action) {
         return bouton(Bouton.Genre.PETIT, signe, x, y, 11, 11, b -> action.run()).taille(13);
     }
@@ -216,6 +278,8 @@ public class EvenementScreen extends Screen {
     @Override
     protected void init() {
         nombres.clear();
+        chevrons.clear();
+        menu = null;
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
         versionVue = Recu.version;
@@ -329,15 +393,14 @@ public class EvenementScreen extends Screen {
             jeuPrevu = jeu ? "" : "cachecache";
             rebuildWidgets();
         }).choisi(jeu);
-        carte("Mode", blocsPrevu ? "Blocs (Prop Hunt)" : "Classique", 287, 86, 112, 28, () -> {
-            blocsPrevu = !blocsPrevu;
-            rebuildWidgets();
-        }).actif(jeu);
-        carte("Carte", cartePrevue.isEmpty() ? "Celle du moment" : cartePrevue, 170, 119, 112, 28, () -> {
-            int i = cartes.indexOf(cartePrevue);
-            cartePrevue = i + 1 >= cartes.size() ? "" : cartes.get(i + 1);
-            rebuildWidgets();
-        }).actif(jeu && !cartes.isEmpty());
+        deroulant("Mode", blocsPrevu ? "Blocs (Prop Hunt)" : "Classique", 287, 86, 112, 28,
+                List.of("Classique", "Blocs (Prop Hunt)"), blocsPrevu ? 1 : 0, i -> { blocsPrevu = i == 1; rebuildWidgets(); }).actif(jeu);
+        List<String> choixCartes = new ArrayList<>();
+        choixCartes.add("Celle du moment");
+        choixCartes.addAll(cartes);
+        deroulant("Carte", cartePrevue.isEmpty() ? "Celle du moment" : cartePrevue, 170, 119, 112, 28, choixCartes,
+                cartePrevue.isEmpty() ? 0 : cartes.indexOf(cartePrevue) + 1,
+                i -> { cartePrevue = i == 0 ? "" : cartes.get(i - 1); rebuildWidgets(); }).actif(jeu && !cartes.isEmpty());
         petit("−", 293, 133, () -> { secondesPrevues = Math.max(5, secondesPrevues - 5); rebuildWidgets(); }).actif(jeu);
         petit("+", 325, 133, () -> { secondesPrevues = Math.min(300, secondesPrevues + 5); rebuildWidgets(); }).actif(jeu);
         petit("−", 343, 133, () -> { minutesPrevues = Math.max(1, minutesPrevues - 1); rebuildWidgets(); }).actif(jeu);
@@ -352,6 +415,14 @@ public class EvenementScreen extends Screen {
     /** L'interrupteur « Ouvrir tout seul » se clique sur toute sa ligne. */
     @Override
     public boolean mouseClicked(MouseButtonEvent clic, boolean double_) {
+        // Liste ouverte : un clic choisit une ligne, ailleurs il la ferme (et rien d'autre ne réagit)
+        if (menu != null) {
+            int i = ligneSous(clic.x(), clic.y());
+            Menu m = menu;
+            menu = null;
+            if (i >= 0) m.choix().accept(i);
+            return true;
+        }
         // Clic en dehors d'un compteur en cours de saisie : on valide (l'unité revient)
         for (ChampNombre n : nombres) {
             if (n.isFocused() && !n.isMouseOver(clic.x(), clic.y())) {
@@ -367,6 +438,24 @@ public class EvenementScreen extends Screen {
             }
         }
         return super.mouseClicked(clic, double_);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (menu != null) {
+            menuDefil = Math.max(0, Math.min(menu.options().size() - MENU_MAX, menuDefil - (int) Math.signum(vertical)));
+            return true;
+        }
+        return super.mouseScrolled(x, y, horizontal, vertical);
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent touche) {
+        if (menu != null && touche.key() == 256) { // Échap ferme seulement la liste
+            menu = null;
+            return true;
+        }
+        return super.keyPressed(touche);
     }
 
     private void publier() {
@@ -408,16 +497,18 @@ public class EvenementScreen extends Screen {
         List<String> noms = e.participants();
         if (chercheur > noms.size()) chercheur = 0;
         int lc = (LG - 5) / 2;
-        carte("Chercheur", chercheur == 0 ? "Au hasard" : noms.get(chercheur - 1), G, 51, lc, 28,
-                () -> { chercheur = (chercheur + 1) % (noms.size() + 1); rebuildWidgets(); });
-        carte("Mode", blocs ? "Blocs (Prop Hunt)" : "Classique", G + lc + 5, 51, lc, 28,
-                () -> { blocs = !blocs; rebuildWidgets(); }).choisi(blocs);
+        List<String> joueursChoix = new ArrayList<>();
+        joueursChoix.add("Au hasard");
+        joueursChoix.addAll(noms);
+        deroulant("Chercheur", chercheur == 0 ? "Au hasard" : noms.get(chercheur - 1), G, 51, lc, 28, joueursChoix, chercheur,
+                i -> { chercheur = i; rebuildWidgets(); });
+        deroulant("Mode", blocs ? "Blocs (Prop Hunt)" : "Classique", G + lc + 5, 51, lc, 28,
+                List.of("Classique", "Blocs (Prop Hunt)"), blocs ? 1 : 0, i -> { blocs = i == 1; rebuildWidgets(); }).choisi(blocs);
         var cartes = Recu.cartes;
         List<String> liste = cartes.noms();
-        carte("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 84, lc, 28, () -> {
-            int i = liste.indexOf(cartes.active());
-            commande("event carte choisir " + liste.get((i + 1) % liste.size()));
-        }).actif(!liste.isEmpty() && !e.jeuEnCours() && (liste.size() > 1 || !liste.contains(cartes.active())));
+        deroulant("Carte", cartes.active().isEmpty() ? "Aucune" : cartes.active(), G, 84, lc, 28, liste,
+                liste.indexOf(cartes.active()), i -> commande("event carte choisir " + liste.get(i)))
+                .actif(!liste.isEmpty() && !e.jeuEnCours());
         int xt = G + lc + 5;
         petit("−", xt + 6, 98, () -> { secondes = Math.max(5, secondes - 5); rebuildWidgets(); });
         petit("+", xt + 42, 98, () -> { secondes = Math.min(300, secondes + 5); rebuildWidgets(); });
@@ -479,6 +570,8 @@ public class EvenementScreen extends Screen {
             case NOUVEAU -> textesNouveau(g);
             case JEUX -> textesJeux(g, e);
         }
+        for (int[] c : chevrons) chevron(g, c[0], c[1], theme.doux());
+        if (menu != null) dessinerMenu(g, mouseX, mouseY);
     }
 
     private void enTete(GuiGraphicsExtractor g, Paquets.Etat e) {

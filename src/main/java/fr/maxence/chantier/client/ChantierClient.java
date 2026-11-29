@@ -113,7 +113,9 @@ public class ChantierClient {
             g.text(mc.font, aide, x, y, 0xFFFFD24A);
         }
         EtatPayload etat = EtatRecu.get();
-        if (etat == null || mc.player == null) return;
+        if (etat == null || mc.player == null || mc.level == null) return;
+        // Pas de liste de chantier pendant les événements : c'est la survie
+        if (mc.level.dimension().identifier().getNamespace().equals("evenements")) return;
         // Taille réglable (onglet Matériaux) : on dessine à l'échelle voulue
         float e = ReglagesClient.tailleListe() / 100f;
         g.pose().pushMatrix();
