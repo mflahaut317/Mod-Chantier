@@ -100,6 +100,12 @@ public class Evenements {
                     && Evenements.estMonde(attaquant.level().dimension())) {
                 CacheCache.touche(attaquant.level().getServer(), attaquant, cible);
                 e.setCanceled(true);
+            } else if (e.getEntity() instanceof ServerPlayer attaquant && e.getTarget() instanceof net.minecraft.world.entity.Interaction
+                    && Evenements.estMonde(attaquant.level().dimension())) {
+                // Coup sur un bloc déguisé (sa boîte fait la taille du bloc)
+                ServerPlayer cache = Deguisement.proprietaire(attaquant.level().getServer(), e.getTarget());
+                if (cache != null && cache != attaquant) CacheCache.touche(attaquant.level().getServer(), attaquant, cache);
+                e.setCanceled(true);
             }
         });
         // Cache-cache « blocs » : clic droit sur un bloc = se déguiser en ce bloc (sans poser ni ouvrir quoi que ce soit)

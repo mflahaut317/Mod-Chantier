@@ -23,8 +23,14 @@ final class Deguisement {
 
     static final String TAG = "cc_bloc";
 
+    /** Boîte de touche d'un bloc pile (1 × 1) : un coup dessus = caché trouvé. */
+    static final String TAG_BOITE = "cc_boite";
+    /** Taille du caché déguisé : il tient dans son bloc (hauteur 1, vue à hauteur du bloc). */
+    private static final double TAILLE = 0.55;
+
     private static final class Bloc {
         Display.BlockDisplay entite;
+        net.minecraft.world.entity.Interaction boite;
         BlockState etat;
         BlockPos fige; // case où le bloc est figé, ou null s'il suit le joueur
         boolean accroupiAvant; // pour repérer le moment où il s'accroupit (interrupteur)
@@ -44,6 +50,7 @@ final class Deguisement {
         b.etat = sol.isAir() ? Blocks.OAK_PLANKS.defaultBlockState() : sol;
         BLOCS.put(j.getUUID(), b);
         Outils.commande(serveur, "effect give " + j.getScoreboardName() + " minecraft:invisibility infinite 0 true");
+        Outils.commande(serveur, "attribute " + j.getScoreboardName() + " minecraft:scale base set " + TAILLE);
         creer(serveur, j, b);
     }
 
@@ -56,6 +63,21 @@ final class Deguisement {
                 j.level().dimension().identifier(), j.getX() - 0.5, j.getY(), j.getZ() - 0.5,
                 t[0], t[1], t[2], t[3], TAG, NbtUtils.writeBlockState(b.etat)));
         b.entite = j.level() instanceof ServerLevel niveau && niveau.getEntity(id) instanceof Display.BlockDisplay d ? d : null;
+        // Boîte de touche de la taille du bloc
+        UUID idBoite = UUID.randomUUID();
+        int[] u = net.minecraft.core.UUIDUtil.uuidToIntArray(idBoite);
+        Outils.commande(serveur, String.format(java.util.Locale.ROOT,
+                "execute in %s run summon minecraft:interaction %.3f %.3f %.3f {UUID:[I;%d,%d,%d,%d],Tags:[\"%s\"],width:1.0f,height:1.0f,response:1b}",
+                j.level().dimension().identifier(), j.getX(), j.getY(), j.getZ(), u[0], u[1], u[2], u[3], TAG_BOITE));
+        b.boite = j.level() instanceof ServerLevel niveau && niveau.getEntity(idBoite) instanceof net.minecraft.world.entity.Interaction i ? i : null;
+    }
+
+    /** Le caché à qui appartient cette boîte de touche, ou null. */
+    static ServerPlayer proprietaire(MinecraftServer serveur, net.minecraft.world.entity.Entity cible) {
+        for (var e : BLOCS.entrySet()) {
+            if (e.getValue().boite == cible) return serveur.getPlayerList().getPlayer(e.getKey());
+        }
+        return null;
     }
 
     /** Clic droit sur un bloc : le caché prend son apparence. Renvoie vrai si le clic a été utilisé. */
@@ -89,8 +111,10 @@ final class Deguisement {
                 continue;
             }
             // Bloc perdu (changement de monde, déchargé…) : on le recrée
-            if (b.entite == null || b.entite.isRemoved() || b.entite.level() != j.level()) {
+            if (b.entite == null || b.entite.isRemoved() || b.entite.level() != j.level()
+                    || b.boite == null || b.boite.isRemoved() || b.boite.level() != j.level()) {
                 if (b.entite != null) b.entite.discard();
+                if (b.boite != null) b.boite.discard();
                 creer(serveur, j, b);
                 if (b.entite == null) continue;
             }
@@ -115,6 +139,7 @@ final class Deguisement {
             double y = b.fige != null ? b.fige.getY() : j.getY();
             double z = b.fige != null ? b.fige.getZ() : j.getZ() - 0.5;
             if (b.entite.getX() != x || b.entite.getY() != y || b.entite.getZ() != z) b.entite.setPos(x, y, z);
+            if (b.boite.getX() != x + 0.5 || b.boite.getY() != y || b.boite.getZ() != z + 0.5) b.boite.setPos(x + 0.5, y, z + 0.5);
         }
     }
 
@@ -132,17 +157,26 @@ final class Deguisement {
         Bloc b = BLOCS.remove(j.getUUID());
         if (b == null) return;
         if (b.entite != null) b.entite.discard();
+        if (b.boite != null) b.boite.discard();
         Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
+        Outils.commande(serveur, "attribute " + j.getScoreboardName() + " minecraft:scale base reset");
     }
 
     /** Fin de partie : tout le monde redevient visible, plus aucun bloc qui traîne (même après un redémarrage). */
     static void toutRetirer(MinecraftServer serveur) {
         for (UUID id : BLOCS.keySet()) {
             ServerPlayer j = serveur.getPlayerList().getPlayer(id);
-            if (j != null) Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
+            if (j != null) {
+                Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:invisibility");
+                Outils.commande(serveur, "attribute " + j.getScoreboardName() + " minecraft:scale base reset");
+            }
         }
-        for (Bloc b : BLOCS.values()) if (b.entite != null) b.entite.discard();
+        for (Bloc b : BLOCS.values()) {
+            if (b.entite != null) b.entite.discard();
+            if (b.boite != null) b.boite.discard();
+        }
         BLOCS.clear();
         Outils.commande(serveur, "kill @e[type=minecraft:block_display,tag=" + TAG + "]");
+        Outils.commande(serveur, "kill @e[type=minecraft:interaction,tag=" + TAG_BOITE + "]");
     }
 }
