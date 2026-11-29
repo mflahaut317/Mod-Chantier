@@ -47,6 +47,8 @@ RELEASE=$(curl -fsSL "https://github.com/$DEPOT/releases/expanded_assets/dernier
 
 # 2. Pack des joueurs (packwiz + GitHub) : seuls les mods qui ont une nouvelle version sont touchés
 cd "$PACK"
+# Le pack peut aussi être modifié directement sur GitHub (ajout ou retrait de mods) : on part de la dernière version
+git pull -q --rebase || echo "Attention : impossible de récupérer la dernière version du pack sur GitHub."
 RESUME=""
 CHANGES=0
 for MOD in "${MODS[@]}"; do
