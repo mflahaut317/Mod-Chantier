@@ -522,17 +522,48 @@ def onglets_creatif():
         finir(im, f'sprites/container/creative_inventory/{nom}.png')
 
 
+def scale2x(im):
+    """Agrandissement x2 qui garde le dessin pixel art (EPX / Scale2x) : contours lissés, mêmes couleurs."""
+    w, h = im.size
+    src = im.load()
+    out = Image.new('RGBA', (w * 2, h * 2))
+    dst = out.load()
+
+    def P(x, y):
+        return src[min(max(x, 0), w - 1), min(max(y, 0), h - 1)]
+    for y in range(h):
+        for x in range(w):
+            E, B, D, F, H = P(x, y), P(x, y - 1), P(x - 1, y), P(x + 1, y), P(x, y + 1)
+            if B != H and D != F:
+                e0, e1 = (D if D == B else E), (F if B == F else E)
+                e2, e3 = (D if D == H else E), (F if H == F else E)
+            else:
+                e0 = e1 = e2 = e3 = E
+            dst[2 * x, 2 * y], dst[2 * x + 1, 2 * y] = e0, e1
+            dst[2 * x, 2 * y + 1], dst[2 * x + 1, 2 * y + 1] = e2, e3
+    return out
+
+
+def classiques_hd():
+    """Cœurs, nourriture et armure : les dessins d'origine du jeu, agrandis x4 et lissés (« classique HD »)."""
+    base = VANILLA / 'sprites/hud'
+    fichiers = sorted(base.glob('heart/*.png')) + sorted(base.glob('food_*.png')) + sorted(base.glob('armor_*.png'))
+    for f in fichiers:
+        im = scale2x(scale2x(Image.open(f).convert('RGBA')))
+        p = SORTIE / 'sprites/hud' / f.relative_to(base)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        im.save(p)
+
+
 if __name__ == '__main__':
     hud()
-    nourriture()
-    armure()
     widgets()
     fonds()
     poubelle()
     onglets_creatif()
     symbole_fermer()
     if VANILLA:
-        coeurs()
+        classiques_hd()  # remplace coeurs(), nourriture() et armure()
         livre_recettes()
         for c in CONTENEURS:
             if (VANILLA / c).exists():
