@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "fr.maxence.pixelpotes.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["LogoChargementMixin", "IconeFenetreMixin"],
+  "client": ["LogoChargementMixin", "IconeFenetreMixin", "TexteConteneurMixin"],
   "injectors": { "defaultRequire": 0 }
 }

@@ -80,7 +80,7 @@ public class EvenementsClient {
         // Inventaire normal, et aussi celui du mode créatif (pendant la construction d'un événement)
         boolean creatif = ecran instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
         if (!(ecran instanceof InventoryScreen) && !creatif) return;
-        event.addListener(Button.builder(Component.literal("Événement"), b -> ouvrir())
-                .bounds(4, creatif ? 4 : ecran.height / 2 + 38, 56, 20).build());
+        event.addListener(new fr.maxence.pixelpotes.ui.Bouton(4, creatif ? 4 : ecran.height / 2 + 38, 70, 20, "Événement", fr.maxence.pixelpotes.ui.Bouton.Genre.LATERAL,
+                fr.maxence.pixelpotes.ui.Theme.charger("evenements", "evenements"), EvenementsClient::ouvrir));
     }
 }

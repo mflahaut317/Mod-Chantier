@@ -53,7 +53,7 @@ public class SouvenirsClient {
     @SubscribeEvent
     static void onEcranOuvert(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof InventoryScreen ecran)) return;
-        event.addListener(Button.builder(Component.literal("Journal"), b -> ouvrir())
-                .bounds(4, ecran.height / 2 + 14, 56, 20).build());
+        event.addListener(new fr.maxence.pixelpotes.ui.Bouton(4, ecran.height / 2 + 14, 70, 20, "Journal", fr.maxence.pixelpotes.ui.Bouton.Genre.LATERAL,
+                fr.maxence.pixelpotes.ui.Theme.charger("souvenirs", "souvenirs"), SouvenirsClient::ouvrir));
     }
 }

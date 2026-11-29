@@ -27,6 +27,6 @@ Soirées événements entre potes : monde d'événement séparé, inventaires sa
 [[dependencies.${mod_id}]]
     modId="pixelpotes"
     type="required"
-    versionRange="[1.7.0,)"
+    versionRange="[1.8.0,)"
     ordering="AFTER"
     side="CLIENT"

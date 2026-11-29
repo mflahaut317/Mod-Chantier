@@ -83,10 +83,8 @@ public class ChantierClient {
     @SubscribeEvent
     static void onEcranOuvert(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof InventoryScreen ecran)) return;
-        event.addListener(Button.builder(Component.literal("Chantier"),
-                        b -> Minecraft.getInstance().gui.setScreen(new ChantierScreen()))
-                .bounds(4, ecran.height / 2 - 10, 56, 20)
-                .build());
+        event.addListener(new fr.maxence.pixelpotes.ui.Bouton(4, ecran.height / 2 - 10, 70, 20, "Chantier", fr.maxence.pixelpotes.ui.Bouton.Genre.LATERAL,
+                fr.maxence.pixelpotes.ui.Theme.charger("chantier", "chantier"), () -> Minecraft.getInstance().gui.setScreen(new ChantierScreen())));
     }
 
 

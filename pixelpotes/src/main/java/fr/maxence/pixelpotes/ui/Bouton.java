@@ -24,7 +24,9 @@ public class Bouton extends AbstractButton {
         /** Filtre en pastille grise (« Blocs du plan » / « À récolter ») : choisi = fond blanc 12 %, texte blanc. */
         FILTRE,
         /** Action dangereuse : fond rouge 12 %, contour rouge, texte rouge clair (« Supprimer »). */
-        DANGER
+        DANGER,
+        /** Bouton posé sur le jeu (bord de l'inventaire) : verre sombre, point couleur du mod, contour accent au survol. */
+        LATERAL
     }
 
     private final Genre genre;
@@ -48,7 +50,7 @@ public class Bouton extends AbstractButton {
         this.action = action;
         this.taille = switch (genre) {
             case PRINCIPAL -> 14;
-            case SECONDAIRE, ONGLET, JOUR, FILTRE, DANGER -> 12;
+            case SECONDAIRE, ONGLET, JOUR, FILTRE, DANGER, LATERAL -> 12;
             case CARTE -> 11;
             case PETIT -> 14;
         };
@@ -120,6 +122,14 @@ public class Bouton extends AbstractButton {
                 if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(15 * a)));
                 Kit.contour(g, x, y, l, h, Theme.alpha(0xFFFFFF, Math.round(31 + 33 * a)));
                 centre(g, true, active ? 0xFFD7D8DA : theme.doux());
+            }
+            case LATERAL -> {
+                Kit.plein(g, x, y, l, h, theme.panneau());
+                if (a > 0.01f) Kit.plein(g, x, y, l, h, Theme.alpha(theme.accent(), Math.round(30 * a)));
+                Kit.contour(g, x, y, l, h, a > 0.01f ? Theme.alpha(theme.accent(), Math.round(90 + 165 * a)) : 0x22FFFFFF);
+                Kit.rond(g, x + 6, y + h / 2 - 2, 4, theme.accent());
+                int tl = Kit.largeur(texte, taille, true);
+                Kit.ecrireMilieu(g, texte, taille, true, x + 10 + (l - 10 - tl) / 2, y, h, active ? 0xFFFFFFFF : theme.doux());
             }
             case FILTRE -> {
                 if (choisi) Kit.plein(g, x, y, l, h, 0x1FFFFFFF);
