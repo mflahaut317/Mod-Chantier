@@ -15,6 +15,15 @@ import tarfile
 import time
 
 MONDE = os.environ.get('MONDE', os.path.expanduser('~/survie/world'))
+# Dossier des blocs du monde principal : nouveau rangement (Minecraft 26) puis l'ancien
+DOSSIERS = ['dimensions/minecraft/overworld/region', 'region']
+
+
+def dossier_region():
+    for d in DOSSIERS:
+        if os.path.isdir(os.path.join(MONDE, d)):
+            return d
+    sys.exit(f'Dossier des régions introuvable dans {MONDE} (cherché : {", ".join(DOSSIERS)}).')
 
 
 def lire_chunks(octets):
@@ -71,18 +80,20 @@ def main():
     for cx in range(cx1, cx2 + 1):
         for cz in range(cz1, cz2 + 1):
             par_region.setdefault((cx >> 5, cz >> 5), []).append((cx & 31) + (cz & 31) * 32)
+    relatif = dossier_region()
+    print('Régions du monde :', os.path.join(MONDE, relatif))
     with tarfile.open(archive) as tar:
         membres = tar.getmembers()
         for (rx, rz), index in par_region.items():
             nom = f'r.{rx}.{rz}.mca'
-            # monde principal uniquement : <monde>/region/r.x.z.mca (pas le Nether, l'End ni les événements)
+            # monde principal uniquement : <monde>/<dossier des régions>/r.x.z.mca (pas le Nether, l'End ni les événements)
             membre = next((m for m in membres
-                           if m.name.lstrip('./').count('/') == 2 and m.name.endswith('/region/' + nom)), None)
+                           if m.name.lstrip('./').split('/', 1)[-1] == relatif + '/' + nom), None)
             if membre is None:
                 print(f'{nom} : absent de la sauvegarde, ignoré.')
                 continue
             ancien = lire_chunks(tar.extractfile(membre).read())
-            chemin = os.path.join(MONDE, 'region', nom)
+            chemin = os.path.join(MONDE, relatif, nom)
             actuel_octets = open(chemin, 'rb').read() if os.path.exists(chemin) else b''
             actuel = lire_chunks(actuel_octets)
             horodatages = horodatages_de(actuel_octets, actuel)
