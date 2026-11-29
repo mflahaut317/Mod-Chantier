@@ -233,7 +233,8 @@ public class Evenements {
 
     // Codes lus par Xaero's Minimap / World Map dans le chat (invisibles) : pas de radar ni de mode grotte
     // pendant l'événement (sinon on voit les cachés sur la minimap), puis retour à la normale.
-    static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o";
+    // + « nominimap » : la minimap disparaît complètement pendant l'événement
+    static final String XAERO_EQUITABLE = "§f§a§i§r§x§a§e§r§o§n§o§m§i§n§i§m§a§p";
     static final String XAERO_NORMAL = "§r§e§s§e§t§x§a§e§r§o";
 
     private static Component invitation() {
