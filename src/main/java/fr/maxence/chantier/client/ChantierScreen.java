@@ -449,6 +449,7 @@ public class ChantierScreen extends Screen {
                 ItemStack p = pile(l.item());
                 liste.add(new Ligne(p, p.isEmpty() ? l.item() : p.getHoverName().getString(), 0, l.requis(), 0, false));
             }
+            liste.sort((x, y) -> Integer.compare(y.total(), x.total()));
         } else {
             Map<String, int[]> stock = new LinkedHashMap<>(); // id -> {requis, possédé}
             if (etat != null) for (EtatPayload.Ligne l : etat.lignes()) stock.put(l.item(), new int[]{l.requis(), l.possede()});
