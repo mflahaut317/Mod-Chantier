@@ -165,11 +165,13 @@ public class ChantierScreen extends Screen {
         if (creation) {
             x0 = (width - 260) / 2;
             y0 = (height - 168) / 2;
+            addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, 260, theme, this::onClose));
             initCreation();
             return;
         }
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         if (c == null) return;
         // Onglets en pastille + « ? »
         bouton(Bouton.Genre.SECONDAIRE, "?", L - G - 17, 8, 17, 17, () -> minecraft.gui.setScreen(new TutoScreen(this))).taille(14);

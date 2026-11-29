@@ -110,6 +110,7 @@ public class JournalScreen extends Screen {
         theme = Theme.charger(fr.maxence.souvenirs.Souvenirs.MODID, "souvenirs");
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         versionVue = Recu.version;
         if (choisi == null && !visibles().isEmpty()) choisi = visibles().get(0).id();
         // Onglets (catégories)

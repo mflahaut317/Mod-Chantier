@@ -55,6 +55,7 @@ public class HoloScreen extends Screen {
     protected void init() {
         theme = Theme.charger(fr.maxence.chantier.Chantier.MODID, "chantier");
         hauteur = Math.min(266, height - 2 * Y);
+        addRenderableWidget(Bouton.fermer(X, Y, L, theme, this::onClose));
         int bas = hauteur - P - 17;
         int dl = (LI - 4) / 2;
         if (Hologramme.plan == null) {

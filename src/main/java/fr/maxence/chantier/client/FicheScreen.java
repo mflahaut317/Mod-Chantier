@@ -52,6 +52,7 @@ public class FicheScreen extends Screen {
         theme = Theme.charger(fr.maxence.chantier.Chantier.MODID, "chantier");
         x0 = (width - W) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, W, theme, this::onClose));
         int yt = 43 + (17 - Kit.hauteur(12) + 1) / 2 - Kit.decalage(12);
         EditBox champNom = addRenderableWidget(new EditBox(font, x0 + P + 6, y0 + yt, LG - 12, 9, Component.literal("Intitulé")));
         champNom.setBordered(false);

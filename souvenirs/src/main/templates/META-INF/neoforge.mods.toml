@@ -27,6 +27,6 @@ Journal du serveur : les moments marquants (exploits, morts, boss, chantiers ter
 [[dependencies.${mod_id}]]
     modId="pixelpotes"
     type="required"
-    versionRange="[1.8.0,)"
+    versionRange="[1.9.0,)"
     ordering="AFTER"
     side="CLIENT"

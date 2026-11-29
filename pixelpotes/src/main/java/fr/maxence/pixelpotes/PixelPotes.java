@@ -38,6 +38,19 @@ public class PixelPotes {
         }
     }
 
+    /**
+     * Pack intégré « interface », toujours actif et placé au-dessus des mods : il habille les écrans d'autres mods
+     * dont les images sont dans l'espace « minecraft » (TrashSlot), où l'ordre des mods ne garantit pas qui gagne.
+     */
+    @SubscribeEvent
+    static void onPacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        if (event.getPackType() != net.minecraft.server.packs.PackType.CLIENT_RESOURCES) return;
+        event.addPackFinders(net.minecraft.resources.Identifier.fromNamespaceAndPath(MODID, "resourcepacks/interface"),
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES, net.minecraft.network.chat.Component.literal("Pixel Potes : interface"),
+                net.minecraft.server.packs.repository.PackSource.create(net.minecraft.server.packs.repository.PackSource.NO_DECORATION, true),
+                true, net.minecraft.server.packs.repository.Pack.Position.TOP);
+    }
+
     @SubscribeEvent
     static void onConnexion(ClientPlayerNetworkEvent.LoggingIn event) {
         enPartie = true;

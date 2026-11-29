@@ -27,6 +27,6 @@ Affiche la webcam de chaque joueur sur la tête de son personnage, en direct.
 [[dependencies.${mod_id}]]
     modId="pixelpotes"
     type="required"
-    versionRange="[1.7.0,)"
+    versionRange="[1.9.0,)"
     ordering="AFTER"
     side="CLIENT"

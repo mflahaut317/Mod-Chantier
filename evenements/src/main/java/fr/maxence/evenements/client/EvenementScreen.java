@@ -285,6 +285,7 @@ public class EvenementScreen extends Screen {
         versionVue = Recu.version;
         // Un seul thème pour tout l'écran Événement (vert Pixel Potes, comme les maquettes)
         theme = Theme.charger(fr.maxence.evenements.Evenements.MODID, "evenements");
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         // Onglets en pastille, à droite de l'en-tête
         List<String> noms = new ArrayList<>(List.of("Accueil", "Programme"));
         if (organisateur()) noms.add("Jeux");

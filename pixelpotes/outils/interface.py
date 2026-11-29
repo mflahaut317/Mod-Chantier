@@ -448,12 +448,63 @@ CONTENEURS = ['container/inventory.png', 'container/generic_54.png', 'container/
               'container/creative_inventory/tab_item_search.png']
 
 
+# ---------------------------------------------------------------- TrashSlot (case poubelle)
+# Ses images sont aussi dans l'espace « minecraft » : elles passent par le pack intégré « interface »,
+# chargé au-dessus des mods, sinon l'ordre des mods déciderait qui gagne.
+PACK = Path(__file__).resolve().parent.parent / 'src/main/resources/resourcepacks/interface/assets/minecraft/textures'
+
+
+def poubelle():
+    global SORTIE
+    garde, SORTIE = SORTIE, PACK
+    PANNEAU = (17, 20, 28, 238)
+    # nom : (largeur, hauteur, case x, case y, côté collé au panneau, coin aligné)
+    formes = {'slot_default': (28, 28, 5, 5, None, None)}
+    for cote, (w, h, cx, cy) in {'top': (32, 25, 7, 5), 'bottom': (32, 25, 7, 2),
+                                  'left': (25, 31, 5, 6), 'right': (25, 31, 2, 6)}.items():
+        coins = ('left', 'right') if cote in ('top', 'bottom') else ('top', 'bottom')
+        formes[f'slot_attach_{cote}'] = (w, h, cx, cy, cote, None)
+        for c in coins:
+            formes[f'slot_attach_{cote}_{c}'] = (w, h, cx, cy, cote, c)
+    for nom, (w, h, cx, cy, cote, coin) in formes.items():
+        im, d = toile(w, h)
+        # tuile de verre arrondie (posée contre le panneau, même style que lui)
+        rect(d, 0, 0, w, h, 6, PANNEAU, BLANC + (34,), 0.5)
+        rect(d, cx + 0.5, cy + 0.5, 17, 17, 3.2, (255, 255, 255, 16), (255, 255, 255, 30), 0.5)
+        finir(im, f'trashslot_gui/{nom}.png')
+    # Icône de la case : poubelle claire (rouge quand l'objet ne pourra pas être récupéré)
+    for nom, coul in (('trashslot', (200, 208, 218, 170)), ('trashslot_danger', (232, 77, 77, 230))):
+        im, d = toile(16, 16)
+        rect(d, 3, 4, 10, 1.4, 0.7, coul)
+        rect(d, 6.2, 2.6, 3.6, 1.6, 0.7, None, coul, 0.7)
+        d.polygon([(u(4), u(6)), (u(12), u(6)), (u(11.2), u(14)), (u(4.8), u(14))], fill=coul)
+        for x in (6.3, 8, 9.7):
+            d.line([(u(x), u(7.5)), (u(x), u(12.5))], fill=(17, 20, 28, 200), width=int(u(0.7)))
+        finir(im, f'gui/sprites/container/slot/{nom}.png')
+    SORTIE = garde
+
+
+def symbole_fermer():
+    """Croix du bouton de fermeture du kit (blanche, teintée par le jeu)."""
+    from PIL import Image, ImageDraw
+    im = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for a, b in (((56, 56), (200, 200)), ((200, 56), (56, 200))):
+        d.line([a, b], fill=(255, 255, 255, 255), width=30)
+        for x, y in (a, b):
+            d.ellipse([x - 15, y - 15, x + 15, y + 15], fill=(255, 255, 255, 255))
+    p = SORTIE.parents[2] / 'pixelpotes/textures/gui/kit/symboles/fermer.png'
+    im.resize((64, 64), Image.LANCZOS).save(p)
+
+
 if __name__ == '__main__':
     hud()
     nourriture()
     armure()
     widgets()
     fonds()
+    poubelle()
+    symbole_fermer()
     if VANILLA:
         coeurs()
         livre_recettes()

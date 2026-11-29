@@ -37,6 +37,7 @@ final class ReglagesScreen extends net.minecraft.client.gui.screens.Screen {
         theme = Theme.charger("visage", "visage");
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         Camera.lister();
         allumer = addRenderableWidget(new Bouton(x0 + XD, y0 + 43, LD, 23, "", Bouton.Genre.PRINCIPAL, theme, () -> {
             boolean avant = Camera.allumee();

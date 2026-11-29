@@ -58,6 +58,7 @@ public class CapturesScreen extends Screen {
         theme = Theme.charger(fr.maxence.souvenirs.Souvenirs.MODID, "souvenirs");
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         captures = Photos.captures();
         page = Math.max(0, Math.min(page, pages() - 1));
         if (choisie == null && !captures.isEmpty()) choisie = captures.get(0);

@@ -84,6 +84,7 @@ public class TutoScreen extends Screen {
         theme = Theme.charger(fr.maxence.chantier.Chantier.MODID, "chantier");
         x0 = (width - L) / 2;
         y0 = (height - H) / 2;
+        addRenderableWidget(fr.maxence.pixelpotes.ui.Bouton.fermer(x0, y0, L, theme, this::onClose));
         int yb = H - 9 - 20;
         boolean derniere = etape == liste.size() - 1;
         String suivant = derniere ? "Terminer" : "Suivant";

@@ -26,7 +26,14 @@ public class Bouton extends AbstractButton {
         /** Action dangereuse : fond rouge 12 %, contour rouge, texte rouge clair (« Supprimer »). */
         DANGER,
         /** Bouton posé sur le jeu (bord de l'inventaire) : verre sombre, point couleur du mod, contour accent au survol. */
-        LATERAL
+        LATERAL,
+        /** Pastille ronde « × » posée sur le coin haut-droit d'une fenêtre : la ferme (voir {@link #fermer}). */
+        FERMER
+    }
+
+    /** Bouton « × » rond à cheval sur le coin haut-droit du panneau (x0, y0, largeur l) : ferme l'écran. */
+    public static Bouton fermer(int x0, int y0, int l, Theme theme, Runnable action) {
+        return new Bouton(x0 + l - 10, y0 - 6, 16, 16, "Fermer", Genre.FERMER, theme, action);
     }
 
     private final Genre genre;
@@ -50,7 +57,7 @@ public class Bouton extends AbstractButton {
         this.action = action;
         this.taille = switch (genre) {
             case PRINCIPAL -> 14;
-            case SECONDAIRE, ONGLET, JOUR, FILTRE, DANGER, LATERAL -> 12;
+            case SECONDAIRE, ONGLET, JOUR, FILTRE, DANGER, LATERAL, FERMER -> 12;
             case CARTE -> 11;
             case PETIT -> 14;
         };
@@ -171,6 +178,12 @@ public class Bouton extends AbstractButton {
                 } else {
                     centre(g, true, c);
                 }
+            }
+            case FERMER -> {
+                // contour clair, fond verre sombre qui vire au rouge au survol
+                Kit.rond(g, x, y, l, Theme.alpha(0xFFFFFF, Math.round(40 + 60 * a)));
+                Kit.rond(g, x + 1, y + 1, l - 2, melange(0xF2161A22, 0xFFE84D4D, a));
+                Kit.symbole(g, "fermer", x + 5, y + 5, l - 10, melange(0xFFC8D0DA, 0xFFFFFFFF, a));
             }
             case JOUR -> {
                 if (choisi) Kit.plein(g, x, y, l, h, theme.accent());
