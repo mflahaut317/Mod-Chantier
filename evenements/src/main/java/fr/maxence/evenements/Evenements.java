@@ -81,6 +81,7 @@ public class Evenements {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
             Etat.charger(e.getServer());
             Etat.cartesIntegrees(e.getServer());
+            Deguisement.nettoyerVrais(e.getServer());
             // Mondes d'événement : toujours en plein jour (leur propre horloge, arrêtée à midi)
             e.getServer().registryAccess().lookupOrThrow(Registries.WORLD_CLOCK)
                     .get(ResourceKey.create(Registries.WORLD_CLOCK, Identifier.fromNamespaceAndPath(MODID, "jour")))
@@ -172,6 +173,8 @@ public class Evenements {
             if (!(e.getEntity() instanceof ServerPlayer j)) return;
             boolean dedans = Evenements.estMonde(j.level().dimension());
             if (dedans) cartesEquitables(j, true);
+            // Parti en plein « vrai bloc » (spectateur) : il revient en aventure
+            if (dedans && j.isSpectator() && !Deguisement.deguise(j)) Outils.commande(j.level().getServer(), "gamemode adventure " + j.getScoreboardName());
             if (!CacheCache.enCours()) CacheCache.figer(j.level().getServer(), j.getScoreboardName(), false);
             if (ouvert && !Etat.enEvenement(j.level().getServer(), j)) j.sendSystemMessage(invitation());
         });
