@@ -191,13 +191,15 @@ final class CacheCache {
         ticksRestants--;
         if (ticksRestants % 20 == 0) majBarre(serveur);
         // Toutes les 30 s pendant la recherche, chaque caché fait un petit bruit tout seul
-        if (phase == Phase.CHERCHE && ticksRestants > 0 && ticksRestants % (BRUIT_AUTO * 20) == 0) {
+        // … et pendant les 30 dernières secondes : plus fort et toutes les 5 s
+        boolean finale = ticksRestants <= FIN_BRUYANTE * 20;
+        if (phase == Phase.CHERCHE && ticksRestants > 0 && ticksRestants % ((finale ? 5 : BRUIT_AUTO) * 20) == 0) {
             for (UUID id : CACHES) {
                 ServerPlayer c = serveur.getPlayerList().getPlayer(id);
-                if (c != null) bruit(serveur, c, false);
+                if (c != null) bruit(serveur, c, false, finale ? 3.0 : 1.6);
             }
         }
-        if (phase == Phase.CHERCHE && ticksRestants % 5 == 0) brillance(serveur);
+
         if (ticksRestants > 0) return;
         if (phase == Phase.CACHE) {
             phase = Phase.CHERCHE;
@@ -225,13 +227,9 @@ final class CacheCache {
         Outils.commande(serveur, "bossbar set " + BARRE + " name " + Outils.texte(titre));
         Outils.commande(serveur, "bossbar set " + BARRE + " value " + s);
         Outils.commande(serveur, "bossbar set " + BARRE + " players @a[tag=" + Evenements.TAG + "]");
-        if (phase == Phase.CHERCHE && s == MINUTE_PROXIMITE && dureeCherche > MINUTE_PROXIMITE * 20) {
-            Outils.titre(Etat.participants(serveur), "§eDernière minute !", "§7Les cachés brillent quand un chercheur approche");
-        }
-        // 10 dernières secondes : annonce (les cachés brillent en continu, voir brillance())
-        if (phase == Phase.CHERCHE && !brillent && s <= FIN_BRILLANTE) {
+        if (phase == Phase.CHERCHE && !brillent && s <= FIN_BRUYANTE && dureeCherche > FIN_BRUYANTE * 20) {
             brillent = true;
-            Outils.titre(Etat.participants(serveur), "§e" + FIN_BRILLANTE + " dernières secondes !", "§7Les cachés brillent");
+            Outils.titre(Etat.participants(serveur), "§e" + FIN_BRUYANTE + " dernières secondes !", "§7Les cachés font plus de bruit");
         }
     }
 
@@ -415,7 +413,7 @@ final class CacheCache {
         }
     }
 
-    private static final int BRUIT_AUTO = 30;
+    private static final int BRUIT_AUTO = 30, FIN_BRUYANTE = 30;
     private static final String[] BRUITS = {"minecraft:entity.chicken.ambient", "minecraft:entity.cat.ambient",
             "minecraft:entity.villager.ambient", "minecraft:entity.parrot.ambient", "minecraft:entity.pig.ambient",
             "minecraft:entity.fox.ambient", "minecraft:block.note_block.bell"};
@@ -444,8 +442,14 @@ final class CacheCache {
 
     /** Un bruit à la position du caché, entendu par tout le monde autour (≈ 25 blocs). */
     private static void bruit(MinecraftServer serveur, ServerPlayer c, boolean cloche) {
+        bruit(serveur, c, cloche, 1.6);
+    }
+
+    /** volume 1,6 ≈ 25 blocs ; 3 ≈ 48 blocs. */
+    private static void bruit(MinecraftServer serveur, ServerPlayer c, boolean cloche, double volume) {
         String son = cloche ? "minecraft:block.bell.use" : BRUITS[serveur.overworld().getRandom().nextInt(BRUITS.length)];
-        Outils.commande(serveur, "execute at " + c.getScoreboardName() + " run playsound " + son + " master @a ~ ~ ~ 1.6 1");
+        Outils.commande(serveur, String.format(java.util.Locale.ROOT, "execute at %s run playsound %s master @a ~ ~ ~ %.1f 1",
+                c.getScoreboardName(), son, volume));
         c.sendSystemMessage(net.minecraft.network.chat.Component.literal(cloche ? "§eDing ! Tu as fait du bruit" : "§7Tu as fait un petit bruit…"), true);
     }
 
