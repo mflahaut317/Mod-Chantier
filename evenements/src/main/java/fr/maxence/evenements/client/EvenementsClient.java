@@ -25,6 +25,8 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 public class EvenementsClient {
     static final KeyMapping.Category CATEGORIE = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Evenements.MODID, "evenements"));
     static final KeyMapping OUVRIR = new KeyMapping("key.evenements.menu", InputConstants.KEY_F7, CATEGORIE);
+    /** Cache-cache : faire du bruit (marche même transformé en bloc, y compris dans un vrai bloc). */
+    static final KeyMapping BRUIT = new KeyMapping("key.evenements.bruit", InputConstants.KEY_R, CATEGORIE);
 
     public EvenementsClient() {}
 
@@ -32,6 +34,7 @@ public class EvenementsClient {
     static void onTouches(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORIE);
         event.register(OUVRIR);
+        event.register(BRUIT);
     }
 
     static boolean lgEnCours() {
@@ -62,6 +65,11 @@ public class EvenementsClient {
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        while (BRUIT.consumeClick()) {
+            if (mc.player != null && fr.maxence.evenements.Evenements.estMonde(mc.player.level().dimension())) {
+                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new fr.maxence.evenements.Paquets.Action("bruit"));
+            }
+        }
         while (OUVRIR.consumeClick()) {
             if (mc.player == null) continue;
             if (lgEnCours()) mc.gui.setScreen(new LoupGarouScreen());

@@ -146,7 +146,7 @@ final class CacheCache {
             Outils.commande(serveur, "clear " + c.getScoreboardName() + " minecraft:bell");
             Outils.commande(serveur, "give " + c.getScoreboardName() + " minecraft:bell 1");
             c.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "§6[Cache-cache] §7Ta cloche : clic droit (en visant le vide) pour faire du bruit. Tu fais aussi un petit bruit toutes les "
+                    "§6[Cache-cache] §7Touche §eR §7(ou clic droit avec ta cloche) pour faire du bruit, même transformé en bloc. Tu fais aussi un petit bruit toutes les "
                             + BRUIT_AUTO + " s."));
         }
         String nom = chercheur.getScoreboardName();
@@ -419,6 +419,21 @@ final class CacheCache {
     private static final String[] BRUITS = {"minecraft:entity.chicken.ambient", "minecraft:entity.cat.ambient",
             "minecraft:entity.villager.ambient", "minecraft:entity.parrot.ambient", "minecraft:entity.pig.ambient",
             "minecraft:entity.fox.ambient", "minecraft:block.note_block.bell"};
+
+    private static final java.util.Map<UUID, Integer> DERNIER_BRUIT = new java.util.HashMap<>();
+
+    /** Touche R (cache-cache) : le caché fait du bruit, 5 s entre deux. */
+    static void toucheBruit(MinecraftServer serveur, ServerPlayer j) {
+        if (!enCours() || !CACHES.contains(j.getUUID())) return;
+        int t = serveur.getTickCount();
+        Integer avant = DERNIER_BRUIT.get(j.getUUID());
+        if (avant != null && t - avant < 100) {
+            j.sendSystemMessage(net.minecraft.network.chat.Component.literal("§7Attends encore " + (5 - (t - avant) / 20) + " s"), true);
+            return;
+        }
+        DERNIER_BRUIT.put(j.getUUID(), t);
+        bruit(serveur, j, true);
+    }
 
     /** Clic droit avec la cloche : le caché fait du bruit. Renvoie vrai si la cloche a servi. */
     static boolean cloche(MinecraftServer serveur, ServerPlayer j) {

@@ -200,7 +200,10 @@ public class Evenements {
         r.playToClient(Paquets.Lg.TYPE, Paquets.Lg.CODEC, (p, c) -> Recu.lg(p));
         r.playToClient(Paquets.Victoire.TYPE, Paquets.Victoire.CODEC, (p, c) -> Recu.victoire(p));
         r.playToServer(Paquets.Action.TYPE, Paquets.Action.CODEC, (p, c) -> {
-            if (c.player() instanceof ServerPlayer j) action(j, p.commande());
+            if (c.player() instanceof ServerPlayer j) {
+                if (p.commande().equals("bruit")) CacheCache.toucheBruit(j.level().getServer(), j); // touche R du cache-cache
+                else action(j, p.commande());
+            }
         });
     }
 
