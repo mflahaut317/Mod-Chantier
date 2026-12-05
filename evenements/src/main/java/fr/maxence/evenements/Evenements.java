@@ -144,6 +144,16 @@ public class Evenements {
                 e.setCanceled(true);
             }
         });
+        // Cache-cache : clic droit avec la cloche = faire du bruit (5 s entre deux coups)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> {
+            if (e.getEntity() instanceof ServerPlayer j && Evenements.estMonde(j.level().dimension())
+                    && e.getItemStack().is(net.minecraft.world.item.Items.BELL)) {
+                if (!j.getCooldowns().isOnCooldown(e.getItemStack()) && CacheCache.cloche(j.level().getServer(), j)) {
+                    j.getCooldowns().addCooldown(e.getItemStack(), 100);
+                }
+                e.setCanceled(true);
+            }
+        });
         // Pas de monstres dans le monde d'événement
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
             // Côté serveur seulement : chez le joueur, les tags ne sont pas connus et le mur (shulker) était refusé,

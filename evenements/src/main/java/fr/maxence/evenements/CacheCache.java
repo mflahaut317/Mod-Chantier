@@ -139,6 +139,16 @@ final class CacheCache {
             Outils.commande(serveur, "team join " + EQUIPE + " " + j.getScoreboardName());
             Outils.commande(serveur, "effect clear " + j.getScoreboardName() + " minecraft:glowing");
         }
+        // Chaque caché reçoit une cloche : clic droit = faire du bruit (toutes les 5 s au plus)
+        for (UUID id : CACHES) {
+            ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+            if (c == null) continue;
+            Outils.commande(serveur, "clear " + c.getScoreboardName() + " minecraft:bell");
+            Outils.commande(serveur, "give " + c.getScoreboardName() + " minecraft:bell 1");
+            c.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                    "§6[Cache-cache] §7Ta cloche : clic droit (en visant le vide) pour faire du bruit. Tu fais aussi un petit bruit toutes les "
+                            + BRUIT_AUTO + " s."));
+        }
         String nom = chercheur.getScoreboardName();
         Outils.commande(serveur, "effect give " + nom + " minecraft:blindness " + (secondesCache + 2) + " 0 true");
         figer(serveur, nom, true); // ni marcher ni sauter (la lenteur laissait avancer en sautant)
@@ -180,6 +190,13 @@ final class CacheCache {
         if (blocs) Deguisement.tick(serveur);
         ticksRestants--;
         if (ticksRestants % 20 == 0) majBarre(serveur);
+        // Toutes les 30 s pendant la recherche, chaque caché fait un petit bruit tout seul
+        if (phase == Phase.CHERCHE && ticksRestants > 0 && ticksRestants % (BRUIT_AUTO * 20) == 0) {
+            for (UUID id : CACHES) {
+                ServerPlayer c = serveur.getPlayerList().getPlayer(id);
+                if (c != null) bruit(serveur, c, false);
+            }
+        }
         if (phase == Phase.CHERCHE && ticksRestants % 5 == 0) brillance(serveur);
         if (ticksRestants > 0) return;
         if (phase == Phase.CACHE) {
@@ -260,6 +277,7 @@ final class CacheCache {
         if (phase != Phase.CHERCHE) return enCours();
         if (!CHERCHEURS.contains(attaquant.getUUID()) || !CACHES.remove(cible.getUUID())) return true;
         CHERCHEURS.add(cible.getUUID());
+        Outils.commande(serveur, "clear " + cible.getScoreboardName() + " minecraft:bell");
         if (premierTrouve == null) premierTrouve = cible.getUUID(); // chercheur de la manche suivante
         POINTS.merge(attaquant.getScoreboardName(), 1, Integer::sum);
         Deguisement.retirer(serveur, cible);
@@ -397,6 +415,25 @@ final class CacheCache {
         }
     }
 
+    private static final int BRUIT_AUTO = 30;
+    private static final String[] BRUITS = {"minecraft:entity.chicken.ambient", "minecraft:entity.cat.ambient",
+            "minecraft:entity.villager.ambient", "minecraft:entity.parrot.ambient", "minecraft:entity.pig.ambient",
+            "minecraft:entity.fox.ambient", "minecraft:block.note_block.bell"};
+
+    /** Clic droit avec la cloche : le caché fait du bruit. Renvoie vrai si la cloche a servi. */
+    static boolean cloche(MinecraftServer serveur, ServerPlayer j) {
+        if (!enCours() || !CACHES.contains(j.getUUID())) return false;
+        bruit(serveur, j, true);
+        return true;
+    }
+
+    /** Un bruit à la position du caché, entendu par tout le monde autour (≈ 25 blocs). */
+    private static void bruit(MinecraftServer serveur, ServerPlayer c, boolean cloche) {
+        String son = cloche ? "minecraft:block.bell.use" : BRUITS[serveur.overworld().getRandom().nextInt(BRUITS.length)];
+        Outils.commande(serveur, "execute at " + c.getScoreboardName() + " run playsound " + son + " master @a ~ ~ ~ 1.6 1");
+        c.sendSystemMessage(net.minecraft.network.chat.Component.literal(cloche ? "§eDing ! Tu as fait du bruit" : "§7Tu as fait un petit bruit…"), true);
+    }
+
     /** Chercheur bloqué sur place pendant que les autres se cachent : vitesse et saut à zéro (ou remis par défaut). */
     static void figer(MinecraftServer serveur, String nom, boolean fige) {
         for (String a : new String[]{"minecraft:movement_speed", "minecraft:jump_strength"}) {
@@ -406,6 +443,7 @@ final class CacheCache {
 
     /** Arrête net (sans annonce de gagnant). */
     static void arreter(MinecraftServer serveur) {
+        Outils.commande(serveur, "clear @a[tag=" + Evenements.TAG + "] minecraft:bell");
         for (UUID id : CHERCHEURS) {
             ServerPlayer c = serveur.getPlayerList().getPlayer(id);
             if (c != null) figer(serveur, c.getScoreboardName(), false);
