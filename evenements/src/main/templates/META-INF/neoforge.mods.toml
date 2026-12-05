@@ -30,3 +30,6 @@ Soirées événements entre potes : monde d'événement séparé, inventaires sa
     versionRange="[1.9.0,)"
     ordering="AFTER"
     side="CLIENT"
+
+[[mixins]]
+    config="evenements.mixins.json"
