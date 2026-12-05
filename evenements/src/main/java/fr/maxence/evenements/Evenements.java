@@ -108,6 +108,10 @@ public class Evenements {
             }
         });
 
+        // Cache-cache : les chercheurs ne regagnent pas de vie tout seuls (seulement en trouvant quelqu'un)
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingHealEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer j && CacheCache.chercheurEnPartie(j)) e.setCanceled(true);
+        });
         // Dans le monde d'événement personne ne prend de dégâts (pas de mort, pas d'objets perdus)
         NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent e) -> {
             if (Evenements.estMonde(e.getEntity().level().dimension()) && e.getEntity() instanceof ServerPlayer) e.setCanceled(true);
@@ -202,6 +206,7 @@ public class Evenements {
         r.playToServer(Paquets.Action.TYPE, Paquets.Action.CODEC, (p, c) -> {
             if (c.player() instanceof ServerPlayer j) {
                 if (p.commande().equals("bruit")) CacheCache.toucheBruit(j.level().getServer(), j); // touche R du cache-cache
+                else if (p.commande().equals("rate")) CacheCache.coupRate(j.level().getServer(), j); // coup dans le vide
                 else action(j, p.commande());
             }
         });

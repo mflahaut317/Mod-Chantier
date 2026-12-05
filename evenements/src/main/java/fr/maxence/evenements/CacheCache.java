@@ -190,6 +190,16 @@ final class CacheCache {
         if (blocs) Deguisement.tick(serveur);
         ticksRestants--;
         if (ticksRestants % 20 == 0) majBarre(serveur);
+        // Fin des étourdissements
+        if (!ETOURDIS.isEmpty()) {
+            int t = serveur.getTickCount();
+            ETOURDIS.entrySet().removeIf(e -> {
+                if (t < e.getValue()) return false;
+                ServerPlayer c = serveur.getPlayerList().getPlayer(e.getKey());
+                if (c != null) figer(serveur, c.getScoreboardName(), false);
+                return true;
+            });
+        }
         // Toutes les 30 s pendant la recherche, chaque caché fait un petit bruit tout seul
         // … et pendant les 30 dernières secondes : plus fort et toutes les 5 s
         boolean finale = ticksRestants <= FIN_BRUYANTE * 20;
@@ -276,6 +286,7 @@ final class CacheCache {
         if (!CHERCHEURS.contains(attaquant.getUUID()) || !CACHES.remove(cible.getUUID())) return true;
         CHERCHEURS.add(cible.getUUID());
         Outils.commande(serveur, "clear " + cible.getScoreboardName() + " minecraft:bell");
+        attaquant.setHealth(Math.min(attaquant.getMaxHealth(), attaquant.getHealth() + 6f)); // trouvé : +3 cœurs
         if (premierTrouve == null) premierTrouve = cible.getUUID(); // chercheur de la manche suivante
         POINTS.merge(attaquant.getScoreboardName(), 1, Integer::sum);
         Deguisement.retirer(serveur, cible);
@@ -419,6 +430,37 @@ final class CacheCache {
             "minecraft:entity.fox.ambient", "minecraft:block.note_block.bell"};
 
     private static final java.util.Map<UUID, Integer> DERNIER_BRUIT = new java.util.HashMap<>();
+    private static final java.util.Map<UUID, Integer> DERNIER_RATE = new java.util.HashMap<>();
+
+    static boolean chercheurEnPartie(ServerPlayer j) {
+        return phase == Phase.CHERCHE && CHERCHEURS.contains(j.getUUID());
+    }
+
+    /**
+     * Chercheur qui frappe dans le vide ou un bloc (pas un caché) : -1 cœur. À son dernier cœur,
+     * chaque coup raté l'étourdit 3 s (aveugle et bloqué). Trouver un caché rend 3 cœurs.
+     */
+    static void coupRate(MinecraftServer serveur, ServerPlayer j) {
+        if (!chercheurEnPartie(j)) return;
+        int t = serveur.getTickCount();
+        Integer avant = DERNIER_RATE.get(j.getUUID());
+        if (avant != null && t - avant < 8) return; // pas plus de 2-3 pénalités par seconde
+        DERNIER_RATE.put(j.getUUID(), t);
+        if (j.getHealth() > 2.5f) {
+            j.setHealth(j.getHealth() - 2f);
+            Outils.commande(serveur, "execute at " + j.getScoreboardName() + " run playsound minecraft:entity.player.hurt master " + j.getScoreboardName() + " ~ ~ ~ 0.8 1");
+            j.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cRaté ! §7-1 cœur"), true);
+        } else {
+            String nom = j.getScoreboardName();
+            Outils.commande(serveur, "effect give " + nom + " minecraft:blindness 3 0 true");
+            figer(serveur, nom, true);
+            DERNIER_RATE.put(j.getUUID(), t + 52); // pas de nouveau coup compté pendant l'étourdissement
+            ETOURDIS.put(j.getUUID(), t + 60);
+            j.sendSystemMessage(net.minecraft.network.chat.Component.literal("§cÉtourdi 3 s ! §7Trouve quelqu'un pour te soigner"), true);
+        }
+    }
+
+    private static final java.util.Map<UUID, Integer> ETOURDIS = new java.util.HashMap<>();
 
     /** Touche R (cache-cache) : le caché fait du bruit, 5 s entre deux. */
     static void toucheBruit(MinecraftServer serveur, ServerPlayer j) {
@@ -462,6 +504,9 @@ final class CacheCache {
 
     /** Arrête net (sans annonce de gagnant). */
     static void arreter(MinecraftServer serveur) {
+        for (ServerPlayer p : Etat.participants(serveur)) p.setHealth(p.getMaxHealth()); // vie rendue
+        ETOURDIS.clear();
+        DERNIER_RATE.clear();
         Outils.commande(serveur, "clear @a[tag=" + Evenements.TAG + "] minecraft:bell");
         for (UUID id : CHERCHEURS) {
             ServerPlayer c = serveur.getPlayerList().getPlayer(id);

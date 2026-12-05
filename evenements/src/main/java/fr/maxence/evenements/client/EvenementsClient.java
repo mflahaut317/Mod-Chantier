@@ -62,6 +62,17 @@ public class EvenementsClient {
         Minecraft.getInstance().gui.setScreen(new EvenementScreen());
     }
 
+    /** Cache-cache : un coup dans le vide ou sur un bloc (pas sur un joueur caché) est signalé au serveur. */
+    @SubscribeEvent
+    static void onCoup(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!e.isAttack() || mc.player == null || mc.player.isSpectator()
+                || !fr.maxence.evenements.Evenements.estMonde(mc.player.level().dimension())) return;
+        if (mc.hitResult == null || mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.ENTITY) {
+            ClientPacketDistributor.sendToServer(new Paquets.Action("rate"));
+        }
+    }
+
     @SubscribeEvent
     static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
