@@ -213,8 +213,14 @@ final class Deguisement {
             if (b.vraiPos != null) {
                 if (j.getCamera() != j) j.setCamera(j); // pas de caméra d'un autre joueur en spectateur
                 double dx = j.getX() - (b.vraiPos.getX() + 0.5), dy = j.getY() - b.vraiPos.getY(), dz = j.getZ() - (b.vraiPos.getZ() + 0.5);
-                if (b.brille || dx * dx + dy * dy + dz * dz > 0.04) sortirVrai(serveur, j, b);
-                else continue;
+                // Sortie seulement en avançant ou en sautant ; s'accroupir (descendre en spectateur) ne fait
+                // plus passer à travers le sol : on le remet simplement au centre de sa case.
+                if (b.brille || dx * dx + dz * dz > 0.04 || dy > 0.2) {
+                    sortirVrai(serveur, j, b);
+                } else {
+                    if (dx * dx + dy * dy + dz * dz > 0.0025) j.teleportTo(b.vraiPos.getX() + 0.5, b.vraiPos.getY(), b.vraiPos.getZ() + 0.5);
+                    continue;
+                }
             }
             // S'accroupir = interrupteur : un appui fige le bloc pile sur la grille, un autre le libère
             boolean accroupi = j.isShiftKeyDown();
@@ -308,7 +314,7 @@ final class Deguisement {
         if (b.mur != null) b.mur.discard(); // le vrai bloc est solide tout seul
         b.mur = null;
         Outils.commande(serveur, "data merge entity " + b.entite.getStringUUID() + " {block_state:{Name:\"minecraft:air\"}}");
-        Outils.commande(serveur, "gamemode spectator " + j.getScoreboardName());
+        j.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); // sans message dans le chat
         j.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         b.avantX = j.getX(); b.avantY = j.getY(); b.avantZ = j.getZ();
     }
@@ -316,6 +322,7 @@ final class Deguisement {
     /** Le caché sort de son vrai bloc : le bloc disparaît, il redevient joueur déguisé. */
     private static void sortirVrai(MinecraftServer serveur, ServerPlayer j, Bloc b) {
         if (b.vraiPos == null) return;
+        BlockPos case_ = b.vraiPos;
         if (b.vraiNiveau != null && b.vraiNiveau.getBlockState(b.vraiPos).is(b.etat.getBlock())) {
             b.vraiNiveau.setBlock(b.vraiPos, Blocks.AIR.defaultBlockState(), 2 | 16);
         }
@@ -330,7 +337,9 @@ final class Deguisement {
             if (b.entite != null && !b.entite.isRemoved()) {
                 Outils.commande(serveur, "data merge entity " + b.entite.getStringUUID() + " {block_state:" + NbtUtils.writeBlockState(b.etat) + "}");
             }
-            Outils.commande(serveur, "gamemode adventure " + j.getScoreboardName());
+            // Il repart du centre de sa case (jamais sous le sol ni dans un mur), sans message dans le chat
+            j.teleportTo(case_.getX() + 0.5, case_.getY(), case_.getZ() + 0.5);
+            j.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
         }
     }
 
